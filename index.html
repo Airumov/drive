@@ -6,85 +6,107 @@
 <title>Drive2 Mutuals — проверка взаимности подписок</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#090b10">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1115;--panel:#171a21;--line:#262b35;--text:#e8ecf3;--muted:#8b93a3;--accent:#4da3ff;--accent2:#f5a623;--ok:#57c26b;--bad:#ff6b6b}
+:root{--bg:#090b10;--panel:rgba(19,23,32,.78);--line:rgba(255,255,255,.08);--line-top:rgba(255,255,255,.14);--text:#e6eaf2;--muted:#9aa4b2;--accent:#f59e0b;--accent-soft:rgba(245,158,11,.2);--accent2:#3b82f6;--ok:#34d399;--bad:#ff6b6b;--r-lg:20px;--r-md:14px;--r-btn:12px;--ease:cubic-bezier(.16,1,.3,1);--mono:'JetBrains Mono',ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;color:var(--text);font:16px/1.55 'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background-color:var(--bg);background-image:radial-gradient(900px 420px at 18% -6%,rgba(245,158,11,.08),transparent 62%),radial-gradient(900px 460px at 86% -6%,rgba(59,130,246,.08),transparent 62%);background-repeat:no-repeat;background-attachment:fixed}
 html,body{min-height:100%}
-.wrap{max-width:720px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:8px 0 4px}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 44px}
+h1{font-size:clamp(26px,5vw,34px);font-weight:700;letter-spacing:-.02em;margin:14px 0 6px;background:linear-gradient(180deg,#ffffff,#cbd5e1);-webkit-background-clip:text;background-clip:text;color:transparent}
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){h1{color:#fff;background:none}}
+.vbadge{display:inline-block;vertical-align:middle;margin-left:10px;font:500 11px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.04em;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
 h3{margin:18px 0 6px;font-size:15px}
-.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
-.card h2{margin:0 0 10px;font-size:17px}
+.sub{color:var(--muted);margin:0 0 22px;font-size:14.5px}
+.card{background:var(--panel);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);border-top-color:var(--line-top);border-radius:var(--r-lg);padding:18px 20px;margin-bottom:16px;box-shadow:0 10px 34px rgba(0,0,0,.35);animation:fadeSlideUp .55s var(--ease) both}
+.card h2{margin:0 0 10px;font-size:17px;font-weight:600}
 label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
-input,textarea{width:100%;background:#0c0e12;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px;font:14px/1.4 inherit}
-textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
-button{background:var(--accent);color:#08243f;border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;margin:6px 8px 0 0;font-size:14px}
-button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);opacity:.85}
-button.ghost:hover{opacity:1;border-color:var(--accent)}
-button.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
-button.warn{background:var(--accent2);color:#3a2400}
+input,textarea{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:var(--r-md);color:var(--text);padding:10px 12px;font:14px/1.4 'Inter',system-ui,sans-serif;transition:border-color .2s var(--ease),box-shadow .2s var(--ease),background .2s var(--ease)}
+textarea{min-height:110px;resize:vertical;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12.5px}
+input:focus,textarea:focus{outline:none;border-color:rgba(245,158,11,.45);box-shadow:0 0 0 3px var(--accent-soft)}
+button{background:rgba(255,255,255,.05);color:var(--text);border:1px solid var(--line);border-radius:var(--r-btn);padding:9px 14px;font-weight:600;font-family:inherit;font-size:14px;cursor:pointer;margin:6px 8px 0 0;transition:all .2s var(--ease)}
+button:hover{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08)}
+button:active{transform:scale(.97)}
+button.ghost{background:transparent}
+button.ghost:hover{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.07)}
+button.danger{color:var(--bad);border-color:rgba(255,107,107,.3);background:rgba(255,107,107,.07)}
+button.danger:hover{border-color:var(--bad);background:rgba(255,107,107,.12)}
+button.warn{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#241a04;border:0}
+button.warn:hover{background:linear-gradient(135deg,#f59e0b,#d97706)}
 .small{font-size:13px;color:var(--muted)}
-.chip{display:inline-block;background:#1c2130;border:1px solid var(--line);border-radius:999px;padding:4px 10px;margin:4px 6px 0 0;font-size:13px;text-decoration:none;color:var(--text)}
-.chip.none{border-color:var(--bad);color:var(--bad)}
-.chip.car{border-color:var(--accent2)}
+.chip{display:inline-flex;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 7px;margin:4px 6px 0 0;font-size:13px;text-decoration:none;color:var(--text);max-width:100%;transition:all .2s var(--ease)}
+.chip:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.07)}
+.chip.none{border-color:rgba(255,107,107,.35)}
+.chip.none b{color:var(--bad)}
+.chip.car{border-color:rgba(245,158,11,.3)}
 .hidden{display:none}
 .count{font-size:12px;color:var(--muted);margin-top:4px}
-#drop{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center}
-#drop.over{border-color:var(--accent)}
-.bm{display:inline-block;background:var(--accent2);color:#3a2400;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none;border:2px dashed #7a5c1e;cursor:grab}
-details summary{cursor:pointer;color:var(--accent)}
-.chip.done{opacity:.4;text-decoration:line-through}
+#drop{border:1.5px dashed var(--line);border-radius:var(--r-md);padding:28px;text-align:center;transition:border-color .2s var(--ease),background .2s var(--ease)}
+#drop.over{border-color:var(--accent);background:rgba(245,158,11,.05)}
+.bm{display:inline-block;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#241a04;font-weight:700;padding:11px 18px;border-radius:var(--r-btn);text-decoration:none;cursor:grab;box-shadow:0 2px 12px rgba(245,158,11,.22);transition:all .2s var(--ease)}
+.bm:hover{box-shadow:0 8px 25px -4px rgba(245,158,11,.4);transform:translateY(-1px)}
+details summary{cursor:pointer;color:var(--text)}
+details summary:hover{color:var(--accent)}
+.chip.done{opacity:.45;text-decoration:line-through;transition:opacity .45s var(--ease),all .2s var(--ease)}
 .chip b{font-weight:600;color:#fff}
 .chip .carinfo{font-size:12px;color:var(--muted)}
 .chip{max-width:100%}
-.markbtn{display:inline-block;margin-right:7px;color:var(--muted);font-weight:700;cursor:pointer;user-select:none}
-.markbtn:hover{color:var(--ok)}
-.chip.done .markbtn{color:var(--ok)}
+.markbtn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;margin-right:7px;color:var(--muted);font-weight:700;font-size:11px;cursor:pointer;user-select:none;background:rgba(255,255,255,.07);flex-shrink:0;transition:all .2s var(--ease)}
+.markbtn:hover{color:#fff;background:var(--bad)}
+.chip.done .markbtn{color:var(--ok);background:rgba(52,211,153,.15)}
 #resultTools{margin:0 0 12px}
 #resultTools .toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #resultTools .toolrow input{flex:1;min-width:180px}
 .ctabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.ctab{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;margin:0}
-.ctab.on{border-color:var(--accent);color:var(--text)}
-.d2bar{height:10px;border-radius:999px;background:#0c0e12;border:1px solid var(--line);overflow:hidden;margin:10px 0 6px;max-width:520px}
-.d2bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--ok),#7de08d);border-radius:999px}
-.d2pct{font-size:20px;font-weight:700;color:var(--ok)}
-#diffBox{background:#18200f;border:1px solid #3d4a2a;border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:14px}
-#diffBox h4{margin:0 0 8px;font-size:14px;color:#cfe3a8}
-.diffrow{margin:6px 0}
-.diffclose{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;margin-top:8px}
-.showall{background:transparent;border:1px dashed var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin:4px 6px 0 0}
-pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted)}
-.car-card{background:#12151c}
+.ctab{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;margin:0;transition:all .2s var(--ease)}
+.ctab:hover{transform:translateY(-1px);color:var(--text)}
+.ctab.on{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.45);color:#fbbf24}
+.d2bar{height:10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);overflow:hidden;margin:10px 0 6px;max-width:520px}
+.d2bar>i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#34d399);border-radius:999px;position:relative;overflow:hidden;transition:width .8s var(--ease)}
+.d2bar>i::after{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:d2shine 2.4s var(--ease) infinite}
+@keyframes d2shine{from{transform:translateX(-100%)}to{transform:translateX(280%)}}
+.d2pct{font-size:22px;font-weight:700;color:var(--ok)}
+#diffBox{background:var(--panel);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(52,211,153,.25);border-top-color:rgba(52,211,153,.35);border-radius:var(--r-lg);padding:14px 16px;margin:0 0 14px;font-size:14px;animation:fadeSlideUp .55s var(--ease) both}
+#diffBox h4{margin:0 0 8px;font-size:14px;color:var(--ok)}
+.diffrow{margin:6px 0;color:var(--muted)}
+.diffclose{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin-top:8px;transition:all .2s var(--ease)}
+.diffclose:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
+.showall{background:transparent;border:1px dashed var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin:4px 6px 0 0;transition:all .2s var(--ease)}
+.showall:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
+pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui-monospace,Consolas,monospace;color:var(--muted);background:rgba(0,0,0,.32);border:1px solid var(--line);border-radius:var(--r-md);padding:12px}
+.car-card{background:rgba(255,255,255,.03)}
 .car-head{display:flex;gap:8px}
 .car-head input{flex:1}
 .steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:14px}
 .steps li{margin:0;display:flex;align-items:flex-start;gap:8px;color:var(--muted)}
 .steps li b{color:var(--text)}
-.stepnum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#08243f;font-weight:700;font-size:13px;flex-shrink:0;margin-top:1px}
+.stepnum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(245,158,11,.15);color:#fbbf24;font-weight:700;font-size:13px;flex-shrink:0;margin-top:1px}
 [hidden]{display:none !important}
 .bmrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px}
 .bmrow .bm{margin:0}
 .bmrow button{margin:0}
-.note{background:#141821;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);margin:12px 0 0}
+.note{background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);border-left:3px solid var(--accent2);border-radius:var(--r-md);padding:10px 12px;font-size:13px;color:var(--muted);margin:12px 0 0}
 .spinner{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:d2spin .9s linear infinite;margin:6px auto 2px}
 @keyframes d2spin{to{transform:rotate(360deg)}}
+@keyframes fadeSlideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 #waitCard{text-align:left}
-#waitCard a{color:var(--accent)}
+#waitCard a{color:#7cb8ff}
 .support{padding:14px 16px}
-.support-btn{display:inline-block;background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:9px 16px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
-.support-btn:hover{border-color:var(--accent2)}
+.support-btn{display:inline-block;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:var(--r-btn);padding:9px 16px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600;transition:all .2s var(--ease)}
+.support-btn:hover{border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.08);transform:translateY(-1px)}
 .support-report{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.deepnote{background:#1a1e2a;border:1px solid var(--line);border-left:3px solid var(--accent2);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--muted);margin:8px 0}
+.deepnote{background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.22);border-left:3px solid var(--accent2);border-radius:var(--r-md);padding:8px 12px;font-size:13px;color:var(--muted);margin:8px 0}
 #filterTags{margin-top:8px}
-.deepbadge{display:inline-block;font-size:10.5px;color:var(--muted);background:#10131a;border:1px solid var(--line);border-radius:6px;padding:1px 5px;margin-left:5px;vertical-align:middle;white-space:nowrap}
-.steps a{color:var(--accent)}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9999;max-width:90vw}
+.deepbadge{display:inline-block;font:11px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:5px;vertical-align:middle;white-space:nowrap}
+.steps a{color:#7cb8ff}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(28,33,48,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
+.count,.d2pct,#waitTimer,#waitStatus,.deepnote{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
 </style>
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">
@@ -109,7 +131,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 </head>
 <body>
 <div class="wrap">
-<h1>Drive2 Mutuals</h1>
+<h1>Drive2 Mutuals <span class="vbadge">v2 · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <section class="card">
@@ -212,6 +234,18 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
+/* Ранняя регистрация: приём данных работает до любых тяжёлых операций, ничего не пропускается */
+window.addEventListener('message', e => {
+  const p = e.data && e.data.type === 'D2_MUTUALS_DATA' ? e.data.payload : null;
+  if (!p || typeof p !== 'object' || (!p.following && !p.carFollowing && !p.cars)) return;
+  try { if (e.source) e.source.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
+  try {
+    hideWaiting(true);
+    applyData(ingestNew(p));
+    toast('Данные получены из закладки — отчёт построен');
+  } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
+});
+if (window.opener) { try { window.opener.postMessage({ type: 'D2_PWA_READY' }, '*'); } catch (e) {} }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastTimer = 0;
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4000); }
@@ -255,9 +289,9 @@ const COLLECTOR_BODY = `(async () => {
     const t0 = Date.now();
     const iv = setInterval(() => {
       if (dataReceived) { clearInterval(iv); window.removeEventListener('message', onReady); finishOk(); return; }
-      if (Date.now() - t0 > 15000) { clearInterval(iv); window.removeEventListener('message', onReady); if (dataReceived) { finishOk(); return; } fallbackOpen(); return; }
+      if (Date.now() - t0 > 20000) { clearInterval(iv); window.removeEventListener('message', onReady); if (dataReceived) { finishOk(); return; } fallbackOpen(); return; }
       sendToWin();
-    }, 300);
+    }, 250);
   };
   try {
     const nick = (location.pathname.match(/^\\/users\\/([^\\/?#]+)/) || [])[1];
@@ -886,6 +920,7 @@ function normalizeImport(data) {
   };
 }
 function applyData(d) {
+  hardResetWaiting();
   $('#profile').value = d.profile ? (d.profile.startsWith('http') ? d.profile : 'https://www.drive2.ru/users/' + d.profile + '/') : '';
   $('#tFollowing').value = d.following || '';
   $('#tFollowers').value = d.followers || '';
@@ -1218,7 +1253,7 @@ function renderDiff(d, prev) {
 }
 
 /* ============ ПРИЁМ ДАННЫХ ИЗ ЗАКЛАДКИ (postMessage) ============ */
-if (window.opener) { try { window.opener.postMessage({ type: 'D2_PWA_READY' }, '*'); } catch (e) {} }
+/* Слушатель и D2_PWA_READY зарегистрированы в самом начале скрипта; здесь — только window.name */
 try {
   if (window.name && window.name.indexOf('D2_MUTUALS_PAYLOAD:') === 0) {
     const raw = window.name.slice('D2_MUTUALS_PAYLOAD:'.length);
@@ -1234,16 +1269,7 @@ try {
     }
   }
 } catch (e) { console.error(e); alert('Ошибка построения отчёта: ' + (e && e.message ? e.message : e)); }
-window.addEventListener('message', e => {
-  const p = e.data && e.data.type === 'D2_MUTUALS_DATA' ? e.data.payload : null;
-  if (!p || typeof p !== 'object' || (!p.following && !p.carFollowing && !p.cars)) return;
-  try { if (e.source) e.source.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
-  try {
-    hideWaiting(true);
-    applyData(ingestNew(p));
-    toast('Данные получены из закладки — отчёт построен');
-  } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
-});
+/* (postMessage-слушатель перенесён в начало скрипта) */
 
 /* ============ ЭКРАН ОЖИДАНИЯ (#waiting) ============ */
 const WAIT_STATUS = ['Идёт сбор списков…', 'Листаем страницы подписок…', 'Проверяем читателей в гараже…', 'Сверяем взаимность…', 'Ещё немного, уже почти всё…', 'Осталось совсем чуть-чуть…', 'Финальная проверка данных…'];
@@ -1269,18 +1295,30 @@ function startWaiting() {
 }
 function enterWaiting() {
   const wc = $('#waitCard');
-  if (wc) wc.classList.remove('hidden');
+  if (wc) { wc.hidden = false; wc.classList.remove('hidden'); wc.style.display = ''; }
   const cs = $('#collectCard');
   if (cs) cs.closest('.card').classList.add('hidden');
   const fb = $('#fallback');
   if (fb) fb.classList.add('hidden');
   startWaiting();
 }
+function hardResetWaiting() {
+  stopWaiting();
+  const wc = $('#waitCard');
+  if (wc) { wc.hidden = true; wc.classList.add('hidden'); wc.style.display = 'none'; }
+  const cs = $('#collectCard');
+  if (cs) cs.closest('.card').classList.remove('hidden');
+  const fb = $('#fallback');
+  if (fb) fb.classList.remove('hidden');
+  const sp = $('#supportCard');
+  if (sp) sp.classList.remove('hidden');
+  try { if (location.hash.indexOf('waiting') >= 0) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
 function hideWaiting(clearHash) {
   const wc = $('#waitCard');
-  if (!wc || wc.classList.contains('hidden')) return;
+  if (!wc) return;
   stopWaiting();
-  wc.classList.add('hidden');
+  wc.hidden = true; wc.classList.add('hidden'); wc.style.display = 'none';
   const cs = $('#collectCard');
   if (cs) cs.closest('.card').classList.remove('hidden');
   const fb = $('#fallback');
