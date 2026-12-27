@@ -79,6 +79,8 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 .support-btn{display:inline-block;background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:9px 16px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
 .support-btn:hover{border-color:var(--accent2)}
 .support-report{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#filterTags{margin-top:8px}
+.deepbadge{display:inline-block;font-size:10.5px;color:var(--muted);background:#10131a;border:1px solid var(--line);border-radius:6px;padding:1px 5px;margin-left:5px;vertical-align:middle;white-space:nowrap}
 .steps a{color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
@@ -122,6 +124,11 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
         <li><span class="stepnum">2</span><span>Открой страницу <b>своего</b> профиля: <a href="https://drive2.ru" target="_blank" rel="noopener">drive2.ru</a>/users/ТВОЙ_НИК/</span></li>
         <li><span class="stepnum">3</span><span>Нажми на закладку — она соберёт списки и сама откроет вкладку с отчётом.</span></li>
       </ol>
+      <div class="ctabs" id="modeTabs" style="margin:4px 0 2px">
+        <button class="ctab on" data-mode="fast">⚡ Обычный сбор</button>
+        <button class="ctab" data-mode="deep">🔍 Глубокий анализ</button>
+      </div>
+      <p class="small" id="modeNote" style="margin:2px 0 8px">Собирает списки и строит отчёт о взаимности. Быстро.</p>
       <div class="bmrow">
         <a id="bm" class="bm" href="#">🔖 Drive2: собрать списки</a>
         <button class="ghost" id="bmCopy">Скопировать код закладки</button>
@@ -156,6 +163,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
     <input id="searchBox" placeholder="Поиск по нику или модели авто…">
   </div>
   <div class="ctabs" id="carTabs"></div>
+  <div class="ctabs hidden" id="filterTags"></div>
   <div class="count" id="matchCount"></div>
 </div>
 
@@ -217,6 +225,7 @@ const COLLECTOR_BODY = `(async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
   window.__d2MutualsRunning = true;
   const APP_URL = '__APP_URL__';
+  const DEEP_MODE = APP_URL.indexOf('deep=1') >= 0;
   const origTitle = document.title;
   const badge = document.createElement('div');
   badge.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483000;background:#171a21;color:#e8ecf3;border:1px solid #262b35;border-radius:10px;padding:10px 14px;font:13px/1.4 monospace;max-width:340px;box-shadow:0 4px 16px rgba(0,0,0,.5);white-space:pre-wrap';
@@ -244,7 +253,7 @@ const COLLECTOR_BODY = `(async () => {
     const PROGRESS_KEY = 'd2_mutuals_progress_' + nick.toLowerCase();
     window.addEventListener('beforeunload', handleBeforeUnload);
     say('Открываю вкладку с приложением...');
-    win = window.open(APP_URL + '#waiting', '_blank');
+    win = window.open(APP_URL, '_blank');
     try { window.focus(); } catch (e) {}
     if (!win) say('Браузер заблокировал новую вкладку — кнопка «Открыть готовый отчёт» появится после сбора.');
     const parseHtmlDoc = (html, mode) => {
@@ -269,7 +278,8 @@ const COLLECTOR_BODY = `(async () => {
           const oa = card.querySelector('.c-car-card-sa__owner a.c-username');
           if (!ua || !oa) return;
           const u = ua.getAttribute('href') || '';
-          if (!m.has(u.toLowerCase())) m.set(u.toLowerCase(), (oa.textContent || '').trim() + ' | ' + (oa.getAttribute('href') || '') + ' | ' + (tt ? tt.textContent.trim() : '') + ' | ' + u);
+          const former = /бывш/i.test(card.textContent || '') ? ' | former' : '';
+          if (!m.has(u.toLowerCase())) m.set(u.toLowerCase(), (oa.textContent || '').trim() + ' | ' + (oa.getAttribute('href') || '') + ' | ' + (tt ? tt.textContent.trim() : '') + ' | ' + u + former);
         });
         return [...m.values()];
       }
@@ -391,6 +401,130 @@ const COLLECTOR_BODY = `(async () => {
       } catch (e) { say('Пропуск ' + c.url + ': ' + e.message); }
     }
     result.cars = carsDone;
+    result.deep = {};
+    if (DEEP_MODE) {
+      const DEEP_KEY = 'd2_deep_cache';
+      const DEEP_TTL = 14 * 24 * 3600 * 1000;
+      let deepCache = {};
+      try { deepCache = JSON.parse(localStorage.getItem(DEEP_KEY) || '{}'); } catch (e) {}
+      const saveDeep = () => { try { localStorage.setItem(DEEP_KEY, JSON.stringify(deepCache)); } catch (e) {} };
+      const MON = { 'января': 0, 'февраля': 1, 'марта': 2, 'апреля': 3, 'мая': 4, 'июня': 5, 'июля': 6, 'августа': 7, 'сентября': 8, 'октября': 9, 'ноября': 10, 'декабря': 11 };
+      const relToMonths = s => {
+        s = String(s || '').toLowerCase().trim();
+        if (!s) return null;
+        if (/сегодня|вчера|только что/.test(s)) return 0;
+        const m = s.match(/(\\d+)\\s*(секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)/);
+        if (m) {
+          const n = parseInt(m[1], 10), u = m[2];
+          if (/сек|минут|мин|час/.test(u)) return 0;
+          if (/дн|день|дня|дней/.test(u)) return Math.round(n / 30 * 10) / 10;
+          if (/недел/.test(u)) return Math.round(n / 4.3 * 10) / 10;
+          if (/месяц/.test(u)) return n;
+          return n * 12;
+        }
+        const a = s.match(/(\\d{1,2})\\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\\s+(\\d{4}))?/);
+        if (a) {
+          const now = new Date();
+          let y = a[3] ? parseInt(a[3], 10) : now.getFullYear();
+          let d = new Date(y, MON[a[2]], parseInt(a[1], 10));
+          if (!a[3] && d > now) d = new Date(y - 1, MON[a[2]], parseInt(a[1], 10));
+          return Math.max(0, Math.round((now - d) / (30.44 * 24 * 3600 * 1000) * 10) / 10);
+        }
+        return null;
+      };
+      const keyOfUrl = u => String(u || '').toLowerCase().replace(/\\/+$/, '');
+      const mutualSet = new Set();
+      (followers || []).forEach(l => mutualSet.add(keyOfUrl(l.split(' | ')[1] || l)));
+      (carsDone || []).forEach(c => (c.nicks || []).forEach(l => mutualSet.add(keyOfUrl(l.split(' | ')[1] || l))));
+      const order = carFollow.map((line, i) => {
+        const parts = line.split(' | ');
+        return { i, mutual: mutualSet.has(keyOfUrl(parts[1] || '')) };
+      }).sort((a, b) => (a.mutual ? 1 : 0) - (b.mutual ? 1 : 0));
+      const deepFetch = async url => {
+        for (let attempt = 0; attempt <= 2; attempt++) {
+          if (stopFlag) throw new Error('stopped');
+          await wait(1400 + Math.floor(Math.random() * 800));
+          try {
+            const r = await fetch(url, { credentials: 'same-origin' });
+            if (r.status === 429) { say('⏳ Сервер просит паузу — подожду 30 секунд...'); await wait(30000); continue; }
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return await r.text();
+          } catch (e) {
+            if (stopFlag) throw new Error('stopped');
+            if (attempt >= 2) throw e;
+            say('⚠ Ошибка сети — пауза 30 секунд, потом повторю...');
+            await wait(30000);
+          }
+        }
+        throw new Error('не удалось загрузить');
+      };
+      let stopFlag = false;
+      const stopBtn = document.createElement('button');
+      stopBtn.textContent = '⏹ Остановить и открыть отчёт';
+      stopBtn.style.cssText = 'margin-top:8px;font:13px monospace;padding:6px 12px;display:block;background:#ff6b6b;color:#fff;border:0;border-radius:8px;cursor:pointer';
+      stopBtn.onclick = () => { stopFlag = true; say('Останавливаю глубокий анализ — готовлю отчёт из собранного...'); };
+      badge.appendChild(stopBtn);
+      say('🔍 Глубокий анализ: ' + order.length + ' подписок на машины (не-взаимные — первыми)...');
+      let checked = 0;
+      for (const it of order) {
+        if (stopFlag) break;
+        const parts = carFollow[it.i].split(' | ');
+        const carUrl = keyOfUrl(parts[3] || '');
+        const ownKey = keyOfUrl(parts[1] || '');
+        if (!carUrl || !ownKey) continue;
+        const fromCard = (parts[4] || '').indexOf('former') >= 0;
+        if (!result.deep[ownKey]) result.deep[ownKey] = { checkedAt: 0, visitMonthsAgo: null, cars: {} };
+        const rec = result.deep[ownKey];
+        if (rec.cars[carUrl] === undefined) {
+          let cd = deepCache[carUrl];
+          if (!cd || Date.now() - (cd.checkedAt || 0) > DEEP_TTL) {
+            try {
+              const html = await deepFetch('https://www.drive2.ru' + carUrl);
+              const doc = new DOMParser().parseFromString(html, 'text/html');
+              const txt = doc.body ? doc.body.textContent : '';
+              const bj = txt.match(/Бортжурнал\\s*(\\d+)/);
+              const bjIdx = txt.indexOf('Бортжурнал');
+              const seg = bjIdx >= 0 ? txt.slice(bjIdx, bjIdx + 2500) : txt;
+              const rel = seg.match(/(\\d+\\s*(?:секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)[^а-я]{0,10}(?:назад)?)/i);
+              const abs = seg.match(/\\d{1,2}\\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\\s+\\d{4})?/);
+              cd = { checkedAt: Date.now(), postsCount: bj ? parseInt(bj[1], 10) : 0, monthsAgo: relToMonths(rel ? rel[1] : (abs ? abs[0] : '')) };
+              deepCache[carUrl] = cd;
+              saveDeep();
+            } catch (e) {
+              if (stopFlag) break;
+              cd = null;
+            }
+          }
+          rec.cars[carUrl] = cd ? { isFormer: !!cd.isFormer || fromCard, postsCount: cd.postsCount, monthsAgo: cd.monthsAgo } : { isFormer: fromCard, postsCount: null, monthsAgo: null };
+        }
+        if (stopFlag) break;
+        if (rec.visitMonthsAgo === null) {
+          let od = deepCache['u:' + ownKey];
+          if (!od || Date.now() - (od.checkedAt || 0) > DEEP_TTL) {
+            try {
+              const html2 = await deepFetch('https://www.drive2.ru' + ownKey);
+              const doc2 = new DOMParser().parseFromString(html2, 'text/html');
+              const txt2 = doc2.body ? doc2.body.textContent : '';
+              const vm = txt2.match(/Был на сайте\\s+([^.,\\n]{1,40})/i);
+              od = { checkedAt: Date.now(), visitMonthsAgo: vm ? relToMonths(vm[1]) : null };
+              deepCache['u:' + ownKey] = od;
+              saveDeep();
+            } catch (e) {
+              if (stopFlag) break;
+              od = null;
+            }
+          }
+          if (od) { rec.visitMonthsAgo = od.visitMonthsAgo; rec.checkedAt = Math.max(rec.checkedAt, od.checkedAt || 0); }
+        }
+        checked++;
+        if (checked % 3 === 0 || checked === order.length) say('🔍 Глубокий анализ: проверено ' + checked + ' из ' + order.length + '...');
+      }
+      stopBtn.remove();
+      if (stopFlag) {
+        release();
+        say('Глубокий анализ остановлен — открываю отчёт по собранному. Остальное допроверится при следующем запуске (кэш 14 дней).');
+      }
+    }
     const sendToWin = () => {
       try { if (win && !win.closed) { win.postMessage({ type: 'D2_MUTUALS_DATA', payload: result }, '*'); return true; } } catch (e) {}
       return false;
@@ -411,7 +545,7 @@ const COLLECTOR_BODY = `(async () => {
       bo.textContent = '📊 Открыть готовый отчёт';
       bo.style.cssText = 'margin-top:10px;font:14px system-ui;padding:10px 18px;display:block;background:#4da3ff;color:#08243f;border:0;border-radius:8px;font-weight:700;cursor:pointer';
       bo.onclick = () => {
-        const w2 = window.open(APP_URL + '#waiting', '_blank');
+        const w2 = window.open(APP_URL, '_blank');
         if (w2) { win = w2; startDup(); }
         else say('Вкладку снова заблокировал браузер — разреши всплывающие окна для drive2.ru.');
       };
@@ -457,15 +591,22 @@ const COLLECTOR_BODY = `(async () => {
     badge.appendChild(b);
   }
 })()`;
-const COLLECTOR = COLLECTOR_BODY.replace('__APP_URL__', (window.location.origin + window.location.pathname).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-$('#bm').href = 'javascript:' + encodeURIComponent(COLLECTOR);
-$('#bmCode').textContent = 'javascript:' + encodeURIComponent(COLLECTOR);
+let currentBmCode = '';
+function buildBm() {
+  let deep = false;
+  try { deep = localStorage.getItem('d2m-deep-mode') === '1'; } catch (e) {}
+  const url = window.location.origin + window.location.pathname + (deep ? '#waiting&deep=1' : '#waiting');
+  currentBmCode = COLLECTOR_BODY.replace('__APP_URL__', url.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  $('#bm').href = 'javascript:' + encodeURIComponent(currentBmCode);
+  $('#bmCode').textContent = 'javascript:' + encodeURIComponent(currentBmCode);
+}
+buildBm();
 function trackGoal(goalName) {
   try { if (typeof window.ym === 'function') window.ym(116004453, 'reachGoal', goalName); } catch (e) {}
 }
 function copyBmCode(btn) {
   trackGoal('copy_bookmarklet');
-  navigator.clipboard.writeText('javascript:' + encodeURIComponent(COLLECTOR)).then(() => {
+  navigator.clipboard.writeText('javascript:' + encodeURIComponent(currentBmCode)).then(() => {
     toast('Код закладки скопирован');
     const old = btn.textContent;
     btn.textContent = '✓ Код скопирован';
@@ -479,17 +620,30 @@ if (bmEl) {
   bmEl.addEventListener('click', e => { e.preventDefault(); trackGoal('drag_bookmarklet'); });
   bmEl.addEventListener('dragstart', () => trackGoal('drag_bookmarklet'));
 }
+const MODE_NOTE = {
+  fast: 'Собирает списки и строит отчёт о взаимности. Быстро.',
+  deep: 'Дополнительно проверит каждую машину-подписку и её владельца: бывшие авто, записи БЖ, визиты. Долго (1,4–2,2 с на запрос) — есть кэш на 14 дней и кнопка «Остановить и открыть отчёт».'
+};
+function setMode(name) {
+  document.querySelectorAll('#modeTabs .ctab').forEach(b => b.classList.toggle('on', b.getAttribute('data-mode') === name));
+  const note = $('#modeNote');
+  if (note) note.textContent = MODE_NOTE[name];
+  try { localStorage.setItem('d2m-deep-mode', name === 'deep' ? '1' : '0'); } catch (e) {}
+  buildBm();
+}
+document.querySelectorAll('#modeTabs .ctab').forEach(b => b.addEventListener('click', () => setMode(b.getAttribute('data-mode'))));
+try { if (localStorage.getItem('d2m-deep-mode') === '1') setMode('deep'); } catch (e) {}
 
 /* ============ СОСТОЯНИЕ ============ */
-let state = { profile: '', following: '', followers: '', carFollowing: '', cars: [] };
+let state = { profile: '', following: '', followers: '', carFollowing: '', cars: [], deep: {} };
 function parseCarLines(text) {
   const out = [];
   (text || '').split(/\r?\n/).forEach(l => {
     l = l.trim();
     if (!l || l[0] === '#') return;
     const p = l.split(' | ').map(s => s.trim());
-    if (p.length >= 4) out.push({ n: p[0], h: p[1], c: p[2], u: p[3] });
-    else out.push({ n: p[0] || '', h: '/users/' + (p[0] || '').toLowerCase() + '/', c: p[1] || '', u: p[2] || '' });
+    if (p.length >= 4) out.push({ n: p[0], h: p[1], c: p[2], u: p[3], f: (p[4] || '').indexOf('former') >= 0 ? 1 : 0 });
+    else out.push({ n: p[0] || '', h: '/users/' + (p[0] || '').toLowerCase() + '/', c: p[1] || '', u: p[2] || '', f: 0 });
   });
   return out;
 }
@@ -509,7 +663,7 @@ const keyOf = x => x.h ? x.h.toLowerCase() : ('/users/' + x.n.toLowerCase() + '/
 const linkOf = x => x.h || ('/users/' + x.n.toLowerCase() + '/');
 
 function save() {
-  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, carFollowing: $('#tCarFollowing').value, cars: state.cars })); } catch (e) {}
+  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, carFollowing: $('#tCarFollowing').value, cars: state.cars, deep: state.deep || {} })); } catch (e) {}
 }
 function load() {
   try {
@@ -520,6 +674,7 @@ function load() {
     $('#tFollowers').value = d.followers || '';
     $('#tCarFollowing').value = d.carFollowing || '';
     state.cars = d.cars || [];
+    state.deep = d.deep || {};
     renderCars();
     updateCounts();
   } catch (e) {}
@@ -638,7 +793,7 @@ document.addEventListener('click', e => {
 /* ============ ИМПОРТ / ЭКСПОРТ ============ */
 function normalizeImport(data) {
   const conv = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + (x.h ? ' | ' + x.h : '')));
-  const convC = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + ' | ' + (x.h || '/users/' + (x.n || '').toLowerCase() + '/') + ' | ' + (x.c || '') + ' | ' + (x.u || '')));
+  const convC = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + ' | ' + (x.h || '/users/' + (x.n || '').toLowerCase() + '/') + ' | ' + (x.c || '') + ' | ' + (x.u || '') + (x.f ? ' | former' : '')));
   return {
     profile: data.profile || '',
     following: conv(data.following).join('\n'),
@@ -653,6 +808,7 @@ function applyData(d) {
   $('#tFollowers').value = d.followers;
   $('#tCarFollowing').value = d.carFollowing || '';
   state.cars = d.cars;
+  if (d.deep && Object.keys(d.deep).length) state.deep = Object.assign({}, state.deep || {}, d.deep);
   renderCars(); updateCounts(); save(); compute();
 }
 async function handleFile(file) {
@@ -669,7 +825,7 @@ const drop = $('#drop');
 drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
 
 $('#export').onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: 'drive2-mutuals', v: 1, profile: $('#profile').value, following: parseLines($('#tFollowing').value), followers: parseLines($('#tFollowers').value), carFollowing: parseCarLines($('#tCarFollowing').value).map(e => e.n + ' | ' + e.h + ' | ' + e.c + ' | ' + e.u), cars: state.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data).map(x => x.n + ' | ' + x.h) })) }, null, 1)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'drive2-mutuals', v: 1, profile: $('#profile').value, following: parseLines($('#tFollowing').value), followers: parseLines($('#tFollowers').value), carFollowing: parseCarLines($('#tCarFollowing').value).map(e => e.n + ' | ' + e.h + ' | ' + e.c + ' | ' + e.u + (e.f ? ' | former' : '')), cars: state.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data).map(x => x.n + ' | ' + x.h) })), deep: state.deep || {} }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'drive2-mutuals-export.json';
@@ -678,7 +834,7 @@ $('#export').onclick = () => {
 $('#clear').onclick = () => {
   if (!confirm('Очистить все введённые данные?')) return;
   localStorage.removeItem('d2m-v1');
-  state = { profile: '', following: '', followers: '', carFollowing: '', cars: [] };
+  state = { profile: '', following: '', followers: '', carFollowing: '', cars: [], deep: {} };
   $('#profile').value = ''; $('#tFollowing').value = ''; $('#tFollowers').value = ''; $('#tCarFollowing').value = '';
   renderCars(); updateCounts(); $('#result').classList.add('hidden'); $('#resultTools').classList.add('hidden'); $('#diffBox').classList.add('hidden');
   const sp = $('#supportCard');
@@ -736,6 +892,11 @@ function compute() {
   const revCarInfo = [];
   cars.forEach(c => parseLines(c.data).forEach(x => { const k = keyOf(x); if (revCars.has(k) && !revCarInfo.find(v => v.k === k)) revCarInfo.push({ k, n: x.n, h: x.h || k, mine: revCars.get(k) }); }));
   const revProf = followers.filter(f => { const k = keyOf(f); return !allKeys.has(k) && !revCars.has(k); });
+  const deep = state.deep || {};
+  const normKey = u => String(u || '').toLowerCase().replace(/\/+$/, '');
+  [s1, s2, s3, s4a, s4b, s5].forEach(arr => arr.forEach(x => { x.d = deep[normKey(x.h || keyOf(x))] || null; }));
+  revCarInfo.forEach(x => { x.d = deep[normKey(x.h || x.k)] || null; });
+  revProf.forEach(x => { x.d = deep[normKey(x.h || keyOf(x))] || null; });
   renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf });
   trackGoal('report_loaded');
 }
@@ -747,6 +908,45 @@ function loadMarks() { if (marksCache) return marksCache; try { marksCache = new
 function saveMarks() { try { localStorage.setItem(MARKS_KEY, JSON.stringify([...marksCache])); } catch (e) {} }
 let lastReport = null, searchFilter = '', carFilter = null, reportShownOnce = false;
 const openSecs = {}, expandedSecs = {};
+const FTAGS = [
+  { id: 'nomut', label: 'Нет взаимности' },
+  { id: 'former', label: 'Бывшие авто' },
+  { id: 'lowposts', label: 'Пустой БЖ (≤ 2 записей)' },
+  { id: 'oldpost', label: 'Нет постов > 6 мес.' },
+  { id: 'inactive', label: 'Не заходил > 6 мес.' }
+];
+const activeTags = {};
+function hasDeepData() { const d = state.deep || {}; return Object.keys(d).length > 0; }
+function renderFilterTags() {
+  const host = $('#filterTags');
+  if (!host) return;
+  if (!hasDeepData()) { host.classList.add('hidden'); host.innerHTML = ''; return; }
+  const allOn = FTAGS.every(t => !activeTags[t.id]);
+  host.classList.remove('hidden');
+  host.innerHTML = '<button class="ctab' + (allOn ? ' on' : '') + '" data-ftag="all">Все</button>' +
+    FTAGS.map(t => '<button class="ctab' + (activeTags[t.id] ? ' on' : '') + '" data-ftag="' + t.id + '">' + esc(t.label) + '</button>').join('');
+}
+function ruYears(n) { const d = n % 10, h = n % 100; if (d === 1 && h !== 11) return 'год'; if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return 'года'; return 'лет'; }
+function fmtMonths(m) {
+  if (m == null) return '';
+  if (m < 1) return 'недавно';
+  if (m < 12) return Math.round(m) + ' мес.';
+  const n = Math.round(m / 12);
+  return n + ' ' + ruYears(n);
+}
+function deepBadge(x) {
+  const d = x.d;
+  if (!d) return '';
+  const cs = d.cars ? Object.values(d.cars) : [];
+  const parts = [];
+  if (cs.some(c => c.isFormer)) parts.push('Бывшая');
+  const low = cs.find(c => c.postsCount != null && c.postsCount <= 2);
+  if (low) parts.push(low.postsCount === 0 ? 'БЖ пуст' : low.postsCount === 1 ? 'БЖ: 1 запись' : 'БЖ: ' + low.postsCount + ' записи');
+  const ops = cs.filter(c => c.monthsAgo != null).map(c => c.monthsAgo);
+  if (ops.length && Math.max.apply(null, ops) > 6) parts.push('Пост: ' + fmtMonths(Math.max.apply(null, ops)) + ' назад');
+  if (d.visitMonthsAgo != null && d.visitMonthsAgo > 6) parts.push('Не был: ' + fmtMonths(d.visitMonthsAgo));
+  return parts.length ? ' <span class="deepbadge">' + esc(parts.slice(0, 2).join(' · ')) + '</span>' : '';
+}
 const prettyCar = s => {
   let t = String(s || '').trim();
   const m = t.match(/\/r\/([^/]+)\/([^/]+)/);
@@ -781,14 +981,31 @@ function renderReport(r) {
   $('#resultTools').classList.remove('hidden');
   renderCarTabs();
   const marks = loadMarks();
+  r.s1.forEach(x => x.sec = 's1'); r.s2.forEach(x => x.sec = 's2'); r.s3.forEach(x => x.sec = 's3'); r.s4a.forEach(x => x.sec = 's4a'); r.s4b.forEach(x => x.sec = 's4b'); r.s5.forEach(x => x.sec = 's5'); r.revCar.forEach(x => x.sec = 's6a'); r.revProf.forEach(x => x.sec = 's6b');
+  renderFilterTags();
   const q = (searchFilter || '').trim().toLowerCase();
   const hay = x => ((x.n || '') + ' ' + (x.his || []).map(prettyCar).join(' ') + ' ' + (x.mine || []).map(prettyCar).join(' ')).toLowerCase();
   const matchCar = x => !carFilter || (x.mine || []).indexOf(carFilter) >= 0;
-  const F = arr => (q || carFilter) ? arr.filter(x => matchCar(x) && (!q || hay(x).indexOf(q) >= 0)) : arr;
+  const anyTag = () => FTAGS.some(t => activeTags[t.id]);
+  const deepOk = x => {
+    if (activeTags.nomut && x.sec !== 's2' && x.sec !== 's5' && x.sec !== 's4a' && x.sec !== 's4b') return false;
+    const d = x.d || {}, cs = d.cars ? Object.values(d.cars) : [];
+    if (activeTags.former && !cs.some(c => c.isFormer)) return false;
+    if (activeTags.lowposts && !cs.some(c => c.postsCount != null && c.postsCount <= 2)) return false;
+    if (activeTags.oldpost && !cs.some(c => c.monthsAgo != null && c.monthsAgo > 6)) return false;
+    if (activeTags.inactive && !(d.visitMonthsAgo != null && d.visitMonthsAgo > 6)) return false;
+    return true;
+  };
+  const F = arr => {
+    let out = arr;
+    if (q || carFilter) out = out.filter(x => matchCar(x) && (!q || hay(x).indexOf(q) >= 0));
+    if (anyTag()) out = out.filter(deepOk);
+    return out;
+  };
   const s1 = F(r.s1), s2 = F(r.s2), s3 = F(r.s3), s4a = F(r.s4a), s4b = F(r.s4b), s5 = F(r.s5), s6a = F(r.revCar), s6b = F(r.revProf);
   const chip = (x, cls, info) => {
     const done = marks.has(markKey(x));
-    return '<a class="chip' + (cls ? ' ' + cls : '') + (done ? ' done' : '') + '" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '"><span class="markbtn" data-mark="' + esc(markKey(x)) + '" title="' + (done ? 'Снять отметку' : 'Пометить: отписался / обработано') + '">' + (done ? '✓' : '×') + '</span><b>' + esc(x.n) + '</b>' + (info ? '<span class="carinfo">' + esc(info) + '</span>' : '') + '</a>';
+    return '<a class="chip' + (cls ? ' ' + cls : '') + (done ? ' done' : '') + '" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '"><span class="markbtn" data-mark="' + esc(markKey(x)) + '" title="' + (done ? 'Снять отметку' : 'Пометить: отписался / обработано') + '">' + (done ? '✓' : '×') + '</span><b>' + esc(x.n) + '</b>' + (info ? '<span class="carinfo">' + esc(info) + '</span>' : '') + deepBadge(x) + '</a>';
   };
   const chips = arr => arr.map(x => chip(x)).join('');
   const carChips = arr => arr.map(x => {
@@ -805,9 +1022,9 @@ function renderReport(r) {
   const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
   html += '<div class="d2bar"><i style="width:' + pct + '%"></i></div>';
   html += '<p><b>Взаимность: <span class="d2pct">' + pct + '%</span></b> <span class="small">— взаимных ' + mutual + ' из ' + total + ' (авто ↔ авто: ' + r.s1.length + ' · профиль ↔ профиль: ' + r.s3.length + ' · смешанных: ' + (r.s4a.length + r.s4b.length) + ')</span></p>';
-  if (q || carFilter) {
+  if (q || carFilter || anyTag()) {
     const m = s1.length + s2.length + s3.length + s4a.length + s4b.length + s5.length + s6a.length + s6b.length;
-    $('#matchCount').textContent = 'Совпадений: ' + m + (q ? ' по «' + searchFilter.trim() + '»' : '') + (carFilter ? ' · машина: «' + carFilter + '»' : '');
+    $('#matchCount').textContent = 'Совпадений: ' + m + (q ? ' по «' + searchFilter.trim() + '»' : '') + (carFilter ? ' · машина: «' + carFilter + '»' : '') + (anyTag() ? ' · по фильтрам' : '');
   } else $('#matchCount').textContent = '';
   const sec = (id, dflt, title, body) => {
     if (!body) return '';
@@ -966,7 +1183,7 @@ function hideWaiting(clearHash) {
   if (sp) sp.classList.remove('hidden');
   try { if (clearHash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 }
-if (location.hash === '#waiting') enterWaiting();
+if (location.hash.slice(1).indexOf('waiting') >= 0) enterWaiting();
 const waitExit = $('#waitExit');
 if (waitExit) waitExit.onclick = e => { e.preventDefault(); hideWaiting(true); };
 
@@ -979,6 +1196,8 @@ document.addEventListener('click', e => {
   if (ex) { e.preventDefault(); e.stopPropagation(); expandedSecs[ex] = true; if (lastReport) renderReport(lastReport); return; }
   const ct = e.target.getAttribute && e.target.getAttribute('data-cartab');
   if (ct !== null) { carFilter = ct || null; renderCarTabs(); if (lastReport) renderReport(lastReport); return; }
+  const ft = e.target.getAttribute && e.target.getAttribute('data-ftag');
+  if (ft) { e.preventDefault(); if (ft === 'all') { Object.keys(activeTags).forEach(k => activeTags[k] = false); } else activeTags[ft] = !activeTags[ft]; renderFilterTags(); if (lastReport) renderReport(lastReport); return; }
   const dsec = e.target.closest ? e.target.closest('details[data-sec]') : null;
   if (dsec) openSecs[dsec.getAttribute('data-sec')] = dsec.hasAttribute('open');
   const sb = e.target.closest ? e.target.closest('a.support-btn') : null;
