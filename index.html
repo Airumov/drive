@@ -10,7 +10,9 @@
 <style>
 :root{--bg:#0f1115;--panel:#171a21;--line:#262b35;--text:#e8ecf3;--muted:#8b93a3;--accent:#4da3ff;--accent2:#f5a623;--ok:#57c26b;--bad:#ff6b6b}
 *{box-sizing:border-box}
+html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html,body{min-height:100%}
 .wrap{max-width:860px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:8px 0 4px}
 h3{margin:18px 0 6px;font-size:15px}
@@ -21,7 +23,8 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 input,textarea{width:100%;background:#0c0e12;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px;font:14px/1.4 inherit}
 textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
 button{background:var(--accent);color:#08243f;border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;margin:6px 8px 0 0;font-size:14px}
-button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);opacity:.85}
+button.ghost:hover{opacity:1;border-color:var(--accent)}
 button.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
 button.warn{background:var(--accent2);color:#3a2400}
 .small{font-size:13px;color:var(--muted)}
@@ -32,7 +35,7 @@ button.warn{background:var(--accent2);color:#3a2400}
 .count{font-size:12px;color:var(--muted);margin-top:4px}
 #drop{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center}
 #drop.over{border-color:var(--accent)}
-.bm{display:inline-block;background:var(--accent2);color:#3a2400;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none;border:1px dashed #7a5c1e;cursor:grab}
+.bm{display:inline-block;background:var(--accent2);color:#3a2400;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none;border:2px dashed #7a5c1e;cursor:grab}
 details summary{cursor:pointer;color:var(--accent)}
 .chip.done{opacity:.4;text-decoration:line-through}
 .chip b{font-weight:600;color:#fff}
@@ -55,14 +58,14 @@ details summary{cursor:pointer;color:var(--accent)}
 .diffrow{margin:6px 0}
 .diffclose{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;margin-top:8px}
 .showall{background:transparent;border:1px dashed var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin:4px 6px 0 0}
-#toggleManual{color:var(--text);opacity:.7;border-bottom:1px dashed var(--line);text-decoration:none;font-size:13px}
-#toggleManual:hover{opacity:1}
 pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted)}
 .car-card{background:#12151c}
 .car-head{display:flex;gap:8px}
 .car-head input{flex:1}
-.steps{margin:0;padding-left:20px;font-size:14px;color:var(--muted)}
-.steps li{margin:4px 0}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.steps li{margin:0;display:flex;align-items:flex-start;gap:8px;color:var(--muted)}
+.steps li b{color:var(--text)}
+.stepnum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#08243f;font-weight:700;font-size:13px;flex-shrink:0;margin-top:1px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
 </style>
@@ -75,68 +78,78 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 <section class="card">
   <details id="collectCard" open>
     <summary><b>Инструкция и закладка</b> <span class="small">▾</span></summary>
-    <h2 style="margin-top:10px">1. Собери данные закладкой</h2>
-    <ol class="steps">
-      <li>Один раз: перетащи кнопку в панель закладок браузера (или правый клик по ней → «Добавить в закладки»). Код закладки построен под адрес этого приложения.</li>
-      <li>Открой на drive2.ru страницу <b>своего</b> профиля: drive2.ru/users/ТВОЙ_НИК/</li>
-      <li>Нажми закладку — она сама соберёт подписки на людей и на машины, подписчиков профиля и каждой твоей машины (с индикацией прогресса; вкладка защищена от случайного закрытия, а промежуточный прогресс сохраняется), после чего сама откроет вкладку этого приложения и передаст данные напрямую — отчёт появится сразу.</li>
+    <div class="ctabs" id="devTabs" style="margin:12px 0 6px">
+      <button class="ctab on" data-dtab="pc">💻 На ПК</button>
+      <button class="ctab" data-dtab="phone">📱 На телефоне</button>
+    </div>
+    <ol class="steps" id="stepsPc">
+      <li><span class="stepnum">1</span><span>Один раз: перетащи кнопку ниже в панель закладок (или правый клик по ней → «Добавить в закладки»). Код закладки построен под адрес этого приложения.</span></li>
+      <li><span class="stepnum">2</span><span>Открой страницу <b>своего</b> профиля: drive2.ru/users/ТВОЙ_НИК/</span></li>
+      <li><span class="stepnum">3</span><span>Нажми на закладку — она соберёт списки и сама откроет вкладку с отчётом.</span></li>
     </ol>
-    <p class="small">Если вкладку заблокировал браузер, в бейдже на Drive2 появятся кнопки «Открыть результат» и «Скачать JSON». Данные передаются только в это приложение и никуда больше.</p>
-    <p><a id="bm" class="bm" href="#">⬇️ Drive2: собрать списки</a></p>
+    <ol class="steps hidden" id="stepsPhone">
+      <li><span class="stepnum">1</span><span>Нажми «Скопировать код закладки» ниже.</span></li>
+      <li><span class="stepnum">2</span><span>Создай в браузере любую закладку (например, на drive2.ru), назови её коротко — <b>d2</b> — и замени её адрес на скопированный код.</span></li>
+      <li><span class="stepnum">3</span><span>На странице своего профиля Drive2 начни вводить <b>d2</b> в адресную строку и выбери закладку из подсказок — сбор запустится.</span></li>
+    </ol>
+    <p class="small hidden" id="phoneNote">Нюанс: в Chrome на Android запуск JS-закладок из адресной строки может блокироваться браузером. Лучше использовать Яндекс.Браузер, Firefox, Safari или ПК.</p>
+    <p class="small">Если вкладку заблокирует браузер — в бейдже на Drive2 будут кнопки «Открыть результат» и «Скачать JSON». Данные остаются только в этом приложении.</p>
+    <p><a id="bm" class="bm" href="#">🔖 Drive2: собрать списки</a></p>
     <button class="ghost" id="bmCopy">Скопировать код закладки</button>
     <details><summary class="small">Показать код закладки</summary><pre id="bmCode"></pre></details>
   </details>
 </section>
 
-<section class="card">
-  <details id="manualJson">
-    <summary><b>Ручная загрузка / резервная копия JSON</b> <span class="small">(обычно не нужно — вкладка с отчётом откроется сама)</span></summary>
-    <div id="drop" style="margin-top:10px">
-      <p><b>Перетащи сюда файл drive2-&lt;ник&gt;.json</b></p>
-      <p class="small">или</p>
-      <label class="small" style="margin:0"><input type="file" id="file" accept=".json,application/json" style="width:auto;background:transparent;border:0"></label>
-    </div>
-    <p class="small" style="margin-top:10px">
-      <button class="ghost" id="demo">Демо: данные airumov</button>
-      <button class="ghost" id="export">Экспорт JSON</button>
-      <button class="danger" id="clear">Очистить</button>
-    </p>
-    <p class="small">В демо «Подписки на машины» — реальная выборка с первой страницы от 27.12.2026 (всего таких подписок 1016); две записи с пометкой «(демо)» добавлены, чтобы показать смешанные разделы.</p>
-  </details>
-</section>
 
-<section class="card hidden" id="manual">
-  <h2>Ручной режим (запасной путь)</h2>
-  <label>Ник / URL профиля</label>
-  <input id="profile" placeholder="https://www.drive2.ru/users/nickname/">
-  <label>Подписки на людей (строки «Имя | /users/имя/» или просто имена)</label>
-  <textarea id="tFollowing"></textarea><div class="count" id="cFollowing"></div>
-  <button class="ghost" data-auto="following">Авто: первые 50</button>
-  <button class="ghost" data-paste="tFollowing">Вставить из буфера</button>
-  <label>Подписчики профиля</label>
-  <textarea id="tFollowers"></textarea><div class="count" id="cFollowers"></div>
-  <button class="ghost" data-auto="followers">Авто: первые 50</button>
-  <button class="ghost" data-paste="tFollowers">Вставить из буфера</button>
-  <label>Подписки на машины (строки «Имя владельца | /users/владелец/ | Название машины | /r/.../»)</label>
-  <textarea id="tCarFollowing"></textarea><div class="count" id="cCarFollowing"></div>
-  <button class="ghost" data-auto="carsfollowing">Авто: первые 50</button>
-  <button class="ghost" data-paste="tCarFollowing">Вставить из буфера</button>
-  <div id="cars"></div>
-  <button class="ghost" id="addCar">+ Добавить машину</button>
-</section>
-<p class="small"><a href="#" id="toggleManual">Показать/скрыть ручной режим</a></p>
 
 <div class="hidden" id="diffBox"></div>
 <div class="hidden" id="resultTools">
   <div class="toolrow">
     <input id="searchBox" placeholder="Поиск по нику или модели авто…">
-    <button class="ghost" id="clearMarks">Сбросить отметки</button>
   </div>
   <div class="ctabs" id="carTabs"></div>
   <div class="count" id="matchCount"></div>
 </div>
 
 <section class="card hidden" id="result"></section>
+
+<section class="card" id="fallback">
+  <details id="fallbackBox">
+    <summary><b>Запасной вариант: загрузка JSON или ручной ввод</b> <span class="small">▾</span></summary>
+    <p class="small" style="margin:10px 0 8px">Обычно не нужно — вкладка с отчётом открывается сама после закладки.</p>
+    <div id="drop">
+      <p><b>Перетащи сюда файл drive2-&lt;ник&gt;.json</b></p>
+      <p class="small">или</p>
+      <label class="small" style="margin:0"><input type="file" id="file" accept=".json,application/json" style="width:auto;background:transparent;border:0"></label>
+    </div>
+    <p style="margin-top:10px">
+      <button class="ghost" id="export">Экспорт JSON</button>
+      <button class="danger" id="clear">Очистить</button>
+    </p>
+    <details>
+      <summary class="small">Ручной ввод списков (текстом)</summary>
+      <div id="manual">
+        <label>Ник / URL профиля</label>
+        <input id="profile" placeholder="https://www.drive2.ru/users/nickname/">
+        <label>Подписки на людей (строки «Имя | /users/имя/» или просто имена)</label>
+        <textarea id="tFollowing"></textarea><div class="count" id="cFollowing"></div>
+        <button class="ghost" data-auto="following">Авто: первые 50</button>
+        <button class="ghost" data-paste="tFollowing">Вставить из буфера</button>
+        <label>Подписчики профиля</label>
+        <textarea id="tFollowers"></textarea><div class="count" id="cFollowers"></div>
+        <button class="ghost" data-auto="followers">Авто: первые 50</button>
+        <button class="ghost" data-paste="tFollowers">Вставить из буфера</button>
+        <label>Подписки на машины (строки «Имя владельца | /users/владелец/ | Название машины | /r/.../»)</label>
+        <textarea id="tCarFollowing"></textarea><div class="count" id="cCarFollowing"></div>
+        <button class="ghost" data-auto="carsfollowing">Авто: первые 50</button>
+        <button class="ghost" data-paste="tCarFollowing">Вставить из буфера</button>
+        <div id="cars"></div>
+        <button class="ghost" id="addCar">+ Добавить машину</button>
+        <button class="warn" id="computeBtn">Проверить взаимность</button>
+      </div>
+    </details>
+  </details>
+</section>
 </div>
 <div id="toast"></div>
 
@@ -554,7 +567,7 @@ document.addEventListener('click', e => {
   autoFill(url, v => { $('#' + (a === 'carsfollowing' ? 'tCarFollowing' : a === 'following' ? 'tFollowing' : 'tFollowers')).value = v; updateCounts(); save(); }, e.target, a === 'carsfollowing' ? 'cars' : 'users');
 });
 
-/* ============ ИМПОРТ / ЭКСПОРТ / ДЕМО ============ */
+/* ============ ИМПОРТ / ЭКСПОРТ ============ */
 function normalizeImport(data) {
   const conv = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + (x.h ? ' | ' + x.h : '')));
   const convC = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + ' | ' + (x.h || '/users/' + (x.n || '').toLowerCase() + '/') + ' | ' + (x.c || '') + ' | ' + (x.u || '')));
@@ -602,7 +615,17 @@ $('#clear').onclick = () => {
   renderCars(); updateCounts(); $('#result').classList.add('hidden'); $('#resultTools').classList.add('hidden'); $('#diffBox').classList.add('hidden');
 };
 
-$('#toggleManual').onclick = e => { e.preventDefault(); $('#manual').classList.toggle('hidden'); };
+/* ============ ВКЛАДКИ ПК/ТЕЛЕФОН ============ */
+function setDevTab(name) {
+  const pc = $('#stepsPc'), ph = $('#stepsPhone'), note = $('#phoneNote');
+  if (!pc || !ph) return;
+  pc.classList.toggle('hidden', name !== 'pc');
+  ph.classList.toggle('hidden', name !== 'phone');
+  if (note) note.classList.toggle('hidden', name !== 'phone');
+  document.querySelectorAll('#devTabs .ctab').forEach(b => b.classList.toggle('on', b.getAttribute('data-dtab') === name));
+}
+document.querySelectorAll('#devTabs .ctab').forEach(b => b.addEventListener('click', () => setDevTab(b.getAttribute('data-dtab'))));
+if (/Android|iPhone|iPad|iPod|Mobile|Opera Mini/i.test(navigator.userAgent)) setDevTab('phone');
 
 /* ============ РАСЧЁТ ============ */
 function compute() {
@@ -701,7 +724,8 @@ function renderReport(r) {
     return chip(x, 'car', info);
   }).join('');
   let html = '<h2>Результат</h2>';
-  html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + '</p>';
+  const marksN = marks.size;
+  html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + (marksN ? ' <button class="diffclose" data-clearmarks="1" style="margin:0 0 0 8px;vertical-align:middle">Сбросить отметки (' + marksN + ')</button>' : '') + '</p>';
   const total = r.total || (r.s1.length + r.s2.length + r.s3.length + r.s4a.length + r.s4b.length + r.s5.length);
   const mutual = r.s1.length + r.s3.length + r.s4a.length + r.s4b.length;
   const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
@@ -737,1423 +761,10 @@ function renderReport(r) {
 window.compute = compute;
 function carsCount() { return state.cars.filter(c => parseLines(c.data).length).length; }
 
-/* ============ ДЕМО (реальные данные airumov от 17.12.2026) ============ */
-const DEMO = {
-  profile: 'airumov',
-  following: `Gad-men
-maksimpassim
-TD-TD
-Faridusha321
-vooll5
-vladouzi
-viktor-d21
-kiryha860
-AMUR-REGION
-COBRA-09
-Krukoff1
-AlexanderKostin
-Dmasssskrsk
-Pechora400
-Alexey79879
-Dimon585
-VasiliyFenenko
-Saniksanik2010
-Gruz4ik31
-Leonid-IX35
-Andrew26-10
-CODE10
-zlatovlaska26
-DuHastV94eslavy4
-131026
-UgenT
-Maxsel84
-Konstantin1544
-pasha2004
-Zombi58Cats
-Tatarinnavage
-el-lehandro
-drogon88
-123VHC
-Voskhod-3m1
-SergeyPVK
-masive
-Mars-01
-ToshaSteel
-Evgenika0312
-SuffX10
-Sevenfoots
-Ragnar42
-vladimir120784
-V555AO
-MaxBrowdy
-Audi-Wektor
-Ssblinov26
-warhider
-Iqor-48
-AlexVW67
-SteaveStifler
-SerSu1
-gangsta477
-Icecreamair
-Solomatin33rus
-BimmerP737B39rus
-lexa87134
-Assistems
-Gleave
-HellOfPrice
-Den1sio
-Vitia761
-samuraj8
-SeregaLoginov
-b00merpasha
-ANATOLICH-211
-PugachevARM
-Diepholz78
-velikiystas
-VitallyP
-Mr-ZvaricH
-GogoleV91
-Amazing-Nice00
-Cazbic
-Choreographer
-diz234
-DeMoN555668
-JR069
-dast1er
-nsms94
-AlexeyShishkin4
-SHEIDER1
-TanyaAndreii164
-Ardat0v
-Raa8
-ALEKO050
-Pattrol
-RoAlexSer
-ionemamay
-aleksei9520
-radyan116
-astgmk
-MarioMartini
-PhantomZeroOne
-AutoBlogQX56
-Art716
-ElenaSecret
-PathfinderT
-ARAMCross
-ANATOLII1992
-kaicoldh
-valerik063
-Neld
-PandaRUS59
-TOMERLAN
-Vanya59rus
-damapic`,
-  followers: `Gad-men
-maksimpassim
-TD-TD
-Faridusha321
-vooll5
-vladouzi
-viktor-d21
-kiryha860
-AMUR-REGION
-COBRA-09
-Marinaaauto
-BMWEkb166
-Ravenous
-Krukoff1
-AlexanderKostin
-Dmasssskrsk
-Artem2664
-Pechora400
-Alexey79879
-Dimon585
-VasiliyFenenko
-Saniksanik2010
-Gruz4ik31
-Leonid-IX35
-flopyaaaaaaaaaaa
-Andrew26-10
-CODE10
-DuHastV94eslavy4
-131026
-UgenT
-Maxsel84
-pasha2004
-Zombi58Cats
-Konstantin1544
-Tatarinnavage
-el-lehandro
-drogon88
-Voskhod-3m1
-SergeyPVK
-masive
-Mars-01
-ToshaSteel
-Evgenika0312
-SuffX10
-Sevenfoots
-Ragnar42
-vladimir120784
-V555AO
-MaxBrowdy
-Audi-Wektor
-Iqor-48
-warhider
-Ssblinov26
-AlexVW67
-SteaveStifler
-DyadyaKolya702ru
-SerSu1
-gangsta477
-KGB62
-Solomatin33rus
-Icecreamair
-BimmerP737B39rus
-lexa87134
-Assistems
-Gleave
-HellOfPrice
-Venokurof
-Den1sio
-Vitia761
-PTG
-PugachevARM
-Diepholz78
-VitallyP
-Mr-ZvaricH
-Aleksei0057
-Amazing-Nice00
-Eagle7272
-Ivan2579
-Choreographer
-DeMoN555668
-diz234
-JR069
-KMS20
-dast1er
-Gazzzooo
-OSOBb
-GogoleV91
-AAdamych
-AlexeyShishkin4
-SHEIDER1
-delandgmbh
-Denruss
-DmitriyKrayts
-antoha556
-ReuPult
-Esafe
-TanyaAndreii164
-Ardat0v
-Iurii117
-Hornet
-Len534
-GiMnazist
-UralUazMan
-Sedary
-PulseRaiser
-capral80
-BOBAH86
-SeverSL
-Focus3HatchBack
-Rudentsov
-SergSergevich
-MIKHAIL-MAIN
-Rash12871
-zakamsk59
-ewg866
-Vladimir2022-1
-BorodaNaic
-MisterX72
-k1501980
-TipOptimist
-VeronichkaKaluga
-Kasim2001
-OldMelnikov
-Raa8
-samuraj8
-ALEKO050
-Pattrol
-IDomina
-miroden
-Novichok190
-SeregaLoginov
-Zlydnevval
-123VHC
-VAGwSB
-2BadCat
-Aleksei111393
-JustRM
-dimaforza
-CrazyLelik
-Pacan-Petrovich
-Spectr505
-Supaplex2016
-sprin5
-Kelevra-10
-MrShkot
-Wetalij
-aleksei9520
-shcat
-Atomic59
-Smuggler757
-AndreyOgarkov
-OgrUy
-b00merpasha
-Shaman73rus
-MarioMartini
-Demmentii
-Pavel8337
-Vanillla
-Iva202
-alexandrov1310
-Imran21
-858858
-PhantomZeroOne
-T-WISH
-OffScope
-ArtemSpartak
-YstassAlex
-Nikipups59
-AutoBlogQX56
-Matvey224
-dg1999
-velikiystas
-Danila2293
-Pistolet96
-Art716
-PathfinderT
-ARAMCross
-SEREGA159Perm
-SnotS
-ANATOLII1992
-PandaRUS59
-Neld
-valerik063
-3Simon8
-YumaYoshimure
-Fanat61
-DDorofeev
-AHDREY
-Sergeech89
-rainset
-Vanya59rus
-ProCeed8990
-MMikhaylovskiy
-Pokenom
-GOPSik
-Orlovweekly
-leon0608
-ZenGo
-SCANER059
-aptemgrid2010
-damapic
-vetluga777
-Демо_Аккаунт`,
-  carFollowing: `Nightscar | /users/nightscar/ | Lada Niva Travel | /r/lada/niva_travel/745863609380247072/
-StasNik85 | /users/stasnik85/ | Kia Sorento Gt-line Чëрный бегемот | /r/kia/sorento/559946363605877028/
-MaksGoldenCrown | /users/maksgoldencrown/ | Toyota Crown Его Величество Царь | /r/toyota/crown/743831711892122741/
-Lizalizavetta | /users/lizalizavetta/ | Renault Duster Дусик | /r/renault/duster/651719575519378613/
-Margan1 | /users/margan1/ | Cadillac Escalade ESV Покоритель дорог | /r/cadillac/escalade_esv/580949234719656089/
-Stasyan38 | /users/stasyan38/ | Mitsubishi Outlander BlackOut | /r/mitsubishi/outlander/660798517907825738/
-Fatkhutd1nov | /users/fatkhutd1nov/ | Lada 2115 Midnight | /r/lada/2115/576838710499213402/
-Kolotoosha | /users/kolotoosha/ | Kia Ceed | /r/kia/ceed/500828647037338671/
-TD-TD | /users/td-td/ | Voyah Free 1.0 | /r/voyah/free/667729839209328212/
-Denis-1704 | /users/denis-1704/ | Mercedes-Benz E-Class E550K 4MATIC | /r/mercedes/e_class/702881225949320246/
-Gad-men | /users/gad-men/ | BMW 5 series 530D | /r/bmw/5_series/1299445/
-Rinat990 | /users/rinat990/ | Volkswagen Lamando L | /r/volkswagen/lamando_l/734978444265262503/
-maksimpassim | /users/maksimpassim/ | Hyundai Sonata Доминиканский мандарин | /r/hyundai/sonata/678518247301060093/
-Tula71Jolion | /users/tula71jolion/ | Haval Jolion | /r/haval/jolion/704587942873546727/
-BMWEkb166 | /users/bmwekb166/ | BMW 5 series | /r/bmw/5_series/743023295967796720/
-AleksMinsk7 | /users/aleksminsk7/ | Changan CS75 Plus Чаныш | /r/changan/cs75_plus/743015599386412064/
-4K6RMA | /users/4k6rma/ | Lada 2112 Желто-зеленый металик | /r/lada/2112/544995479369286671/
-Nonyrik | /users/nonyrik/ | Buick Envision White Frost Tricoat | /r/buick/envision/744101916874657856/
-kiryha860 | /users/kiryha860/ | Toyota Corolla PRESTIGE | /r/toyota/corolla/517212744680735038/
-Ravenous | /users/ravenous/ | Subaru Levorg Family_Rocket | /r/subaru/levorg/744034846665351405/
-TOMERLAN | /users/tomerlan/ | (демо) Kia Stinger | /r/kia/stinger/999999999001/
-Демо_Аккаунт | /users/demo_account/ | (демо) Kia Sportage | /r/kia/sportage/999999999002/`,
-  cars: [
-    { name: 'Kia Pro_Ceed «PRO_вер(ен)ный_ДРУГ»', url: 'https://www.drive2.ru/r/kia/pro_ceed/1045131/followers/', data: `Fatkhutd1nov
-Kolotoosha
-TD-TD
-Denis-1704
-Gad-men
-Tula71Jolion
-maksimpassim
-Rinat990
-Daemoonlight
-VivereBene
-Bazui002
-Faridusha321
-JizzyG
-sobolevv
-takaiyama
-miketechni
-AngreeGirl
-BAT-DV28
-ktnSAt
-Sineponte
-Viktoriyamason
-BRScars
-Milka959
-SlaYeRR
-AMUR-REGION
-4O8
-KAZANSKIHAN
-Owl22
-COBRA-09
-Aleksandr10005
-VoditelMazdbl
-AKallina
-Marinaaauto
-Vanya-444
-BMWEkb166
-4K6RMA
-AleksMinsk7
-Nonyrik
-kiryha860
-Ravenous
-vladb2016
-scr1988
-Diman134rus1988
-Romantish
-STRANNIK-31
-RusPolovets
-NvrskST
-Khant186
-Krukoff1
-mishavred
-99Parts / 99Деталей
-AleksandraSLK
-BlackFord142
-Samodelkenn
-chelovek1982
-Spaes
-Panduh
-Rockyyy
-vladouzi
-RoAChik
-Novs
-UgenT
-MESSERSCHMITT88
-alesha-tank
-sEErgOOOo
-Lttvjy
-AlexanderKostin
-Dimon585
-Catcher1
-mix-mix
-Shurik19926
-VasiliyFenenko
-Kovaliuk
-jwitness
-Victory66
-Aladyshew
-Saniksanik2010
-Kirill844
-Gruz4ik31
-flopyaaaaaaaaaaa
-UnitB
-klindi
-100avant
-Honda159ru
-mashuzzz
-Kairun
-Andrew26-10
-TERMZ
-SergoS152
-MishkaOpel
-Master-Yoba
-nik626
-Mihail14RegionKZ
-131026
-zapal91
-Konstantin274
-A4Viktor
-JOHNY817
-Rihhana
-Maxsel84
-Tanyshka763
-Konstantin1544
-ImPReZ
-Igvard86
-Emil1221
-Zombi58Cats
-b0n3
-Blonda662
-MaksimSirotin
-EfraWL
-oOMarkOo
-GERMAN-official
-yeahbaby77
-DuHastV94eslavy4
-Atlon
-Alex703-85
-el-lehandro
-KotoFF
-TheChosen-1
-CODE10
-drogon88
-Voskhod-3m1
-PalllM
-Speedy30rus
-Valparaiscente
-SergeyPVK
-Dandy8
-pixelboss
-zlatovlaska26
-AlexRomario
-masive
-Oigen-ES
-serdon
-ToshaSteel
-vovka273
-Oleg38338
-Evgenika0312
-Savage-HondaZ
-Japan-avto
-666METEOR666
-HardElectro
-Slavik-56
-PASEBO
-Dog74
-SuffX10
-GlebGromoV
-SShadowFiend
-Sevenfoots
-Sayonaru
-svoichenko
-Vidoqe
-Brat2WB
-Pechora400
-SazonovAA
-Dmitry163TMF
-San4o720
-Bombaprior
-Ragnar42
-Meln404
-vladimir120784
-IvanSkiff
-Miha2e
-PoroxDrive
-V555AO
-MaxBrowdy
-lumonRu
-sazonova555
-Leon89
-Anyb1s
-StasKRSK757
-mkayrat
-NikitaKorotenko
-Am1ekulA
-Chernyak0ff
-ShRINO
-KirSanych84
-Morolf56
-arxodit
-ITSAuto
-PaulNick
-Iqor-48
-warhider
-A-Miron
-RA6FNQ
-Lexxma
-AlexVW67
-Diablo8888
-sergeigto
-1ntercept
-bankir876
-Kostantin227
-Virtu0Zzz
-MAXimum4u
-Morozov-Life
-vikk555
-SteaveStifler
-Gogatoporrr
-Pit-Bull888
-Dmasssskrsk
-Saney1979
-Mannish-B
-IvanXVI
-Carfagene
-rovergramm
-SerSu1
-Ardinel
-Da4nick
-Anton-89RU
-KGB62
-Icecreamair
-BimmerP737B39rus
-DmTarz
-LexKra
-UMEDBEK
-SplashOne
-Sanchellloo
-morjkD2
-Serge053
-JimPank
-Ant-Stalnov
-lexa87134
-Egorzhur174
-7VS
-DENWER-BR
-Sashamehanic
-EvgCroft
-aprior100
-WOLF190
-AlmetTatarin
-tailcontrol
-Maxxbassable
-Tolliswem
-kepik68
-pterodactyl
-WayDownWeGo
-ObsidiAnn
-Mak2014
-promodani
-Am46
-maximus235
-Lem7
-Konstantinblch
-Slavon82rus
-KR3
-ArDentt
-BBBBeNDeRRRR
-kalina-king
-vladikson
-Gleave
-Dimonchick75
-montorc
-HellOfPrice
-alexanderrr
-Allpofig
-V904
-Julya922
-Venokurof
-Nick-Green
-MishanyaW
-SimpleRaccon
-Den1sio
-Bushik
-ShellAlex
-DeXXovich
-MacTavish71
-Konstantin-1965
-FENIX-57
-LIGHTDA7S
-PTG
-GrantaVibe
-ANATOLICH-211
-Aleksandr33RUSS
-Andru102
-PugachevARM
-arabka
-Diepholz78
-Serzh8973
-Ilya-2107
-WOWEC
-HuKuToC159
-5kza
-VitallyP
-maksixx
-Mars-01
-KAS757
-project93
-Fenix10
-SEREGAGUSEV
-makc53
-SergeyToriAuto
-MikulskyStan
-DiMarzio57
-Sorokin-kk
-Aviator-KMV
-Aleksei0057
-lvan1991
-Nikita0989
-Acharnes
-Zizeron2000
-Luckyi
-Mr-ZvaricH
-visokolik
-Amazing-Nice00
-44Mikhail
-Assistems
-yuri999
-Kurorttnik
-HookahSerGGo
-komar48
-Cazbic
-MK8rzn
-Eagle7272
-Kostya-13rus
-mihal-mihailych
-Ivan2579
-Lavroffff
-Tatarinnavage
-Choreographer
-DeMoN555668
-diz234
-JR069
-Pzm76
-Sturm-D
-ArchyMunch
-Vadim-Kerch
-1belG
-dast1er
-CodyObey
-style26rus
-Golitsyno
-vooll5
-VedroKrovi
-Zaboy
-PhilipPLANB
-Gazzzooo
-speedyman
-DanieI68
-Rekun-A
-OSOBb
-phelenn
-majloy702
-Lambda223
-PriusS126
-nsms94
-AAdamych
-MaksiAka
-Dan313
-AlexeyShishkin4
-Shurin150
-NIK787
-kach601z
-BlaccHollywood
-Evildoc05
-Magic631
-SHEIDER1
-Pro100kach164
-delandgmbh
-Gentleman164
-MYX0M0P
-To4ka88
-MrFrol40rus
-ash55
-824S
-DmitriyKrayts
-Urban-Dude
-Snack72
-CeedVenom
-GTRTeam19rus
-DmitryBY1
-Stallker
-potap8209
-pecypc01
-prudnikov1997
-antoha556
-HeavyMetal03
-maxwrangler
-ReuPult
-Esafe
-Vitalik944
-glotovsanya
-gizzerr
-Mikhail139
-Lexa71ru
-Vitasha626
-Pitbaik
-U99
-nickname-nick
-denisok678
-TanyaAndreii164
-PakhaAltai
-Ardat0v
-Denruss
-555serg21
-SergDob
-vsv83
-Struna118
-Al2Ex2Ei
-Pokemon98
-loens
-alekseidzrr
-stipp
-Iurii117
-cerega1977
-Hornet
-effRo
-Fobos22
-berkcut
-Len534
-Brown-ale
-trek26rus
-NikaLubimova
-SeaBear
-AVT0IMAGE
-nazarovoz
-huligan8708
-Andrey50071
-AndreyanAV
-vladimirr46
-Tigermanrus
-Prostodimasik86
-AGennadievich
-svd715
-Arik72
-Evlaleks
-Andrey020686
-Deniska-86rus
-UK78701
-RainbowZ
-MRS-09
-Falassi
-Volk-AmFitAmin
-Nikollla
-Dobrynya75
-livenevermind
-NikSmlMsk
-IldeFrance
-CoyoteBrown
-Shustriy195
-mozayka86
-badliners
-skrudj89
-Vitia761
-demi1313
-Nicko89
-Vasgen74
-UralUazMan
-Sedary
-anton33rusmurom
-RJJollyRoger
-8clop
-Byldakoff
-GiMnazist
-PulseRaiser
-permvelikay
-Mikhail73577
-capral80
-BOBAH86
-zavgar-MLX
-SeverSL
-Crow182
-Alex322223
-Master-Astral
-Chameleon198
-brother4x
-26Vov4ik26
-Mazdavod775
-Quopa
-Everlast36
-vadimovich57
-Machoman1
-Alexander005
-RinatUfa77
-AmigaA
-Zloi-Soldat
-Rudentsov
-specialist2011
-NIAGARIK
-Yurok03
-FedotovKA
-Dark-Cat
-Pahan85
-SergSergevich
-Denek163
-Dim4ug
-Ssblinov26
-BlackKabano
-Rash12871
-MIKHAIL-MAIN
-Diman-sp
-wanted063
-gangsta477
-Jack92
-MorrisRX
-ANDREI-GURIN
-zakamsk59
-ewg866
-vic-vla
-Vladimir2022-1
-Viastyle
-BorodaNaic
-DESANT-NT
-JurdoSSS
-Andrey80MSK
-ThePerfect-Enemy
-Garnett2
-TipOptimist
-mosk407
-LANCERATI
-Frunchik
-DimarikSh
-Ramazan8787
-SinoTune
-VeronichkaKaluga
-SureKit
-Alexey79879
-DesRV
-Andreysave1
-Kasim2001
-Zomb1e
-ALEKO050
-Pattrol
-Vadim82rus
-samuraj8
-M11V22N
-Raa8
-KMB26RUS
-DimaMoskvich
-Dmitro438
-Smith71
-IDomina
-seregaatl22rus
-Romans007
-BlackFinikk
-miroden
-Lanserzero
-ArturBlackCheR
-Novichok190
-LexerSpeedyracer
-SeregaLoginov
-RomanPospelov
-GOCHANSTIN
-Neld
-Leonid-IX35
-Joni26rus
-Shkwarka
-Vitasik1983
-alkill
-Satkonn
-Zlydnevval
-Artoxan
-123VHC
-k1501980
-AlekCX5
-SashaMihai
-Aleksei111393
-davidenko86
-VAGwSB
-NATOvec
-Tyuu
-NorthShooter
-shyne2boyz
-celerons1
-ANDI711
-2BadCat
-Johny40rus
-Expert31
-pinachet1989
-misterfoxik
-Misha73rus
-Carrara-CC
-dimaforza
-CrazyLelik
-Pacan-Petrovich
-Lededefff35
-Brokkoli31
-shev444enko
-klima06
-Oktan
-Evgeny860
-Vladimir790ru
-Deniiiis
-twixti
-AsconaLEGEND
-Solomatin33rus
-Sugar163
-Spectr505
-Matr0SKin
-meow6eton
-VsevolodN
-stopuch
-Mehanic300
-JustRM
-dokk99
-sprin5
-iVitCap
-Kelevra-10
-LlokTokof777
-ZR600
-MrShkot
-Britanec74
-qwertynch1k
-Olevandr
-Sergey42045
-Konstantin-SKV82
-Geemini
-Wh1teBear
-DmitriyNsk828
-Rinat1337
-Krosav4ik
-Artvas89
-Madmrook
-LifeEnergy
-064region064
-Louis450
-Wetalij
-FesTival-163
-ToxaPlut
-Dimon-1989
-Evongelion
-Driver77rus
-DGEK218
-burdobd
-OffScope
-23Ewgen
-aleksei9520
-Flodhast
-OstapenkoV
-Psychos
-Fly1971
-Furious32
-Alex614
-Atomic59
-meowxsn
-Semenovv48rus
-MrSoll
-lilumilu
-MGavrilow
-AMGodes
-radyan116
-ALEXLEXD
-hvv1977
-Jeka4444
-333HunteR163
-zhenek1980
-iWrite
-shcat
-Dima32-Bryansk
-Miss-Kashirka98
-AndreyOgarkov
-President-Evil89
-Liss222
-Legion40
-belovvano
-b00merpasha
-AvtoMotoBrat48
-OgrUy
-peter258
-Kurskii
-AngelinaDrain
-Blackcx5
-andreychadyk
-Shaman73rus
-Maria164
-Sergei33162
-F-2233
-astgmk
-DemonSmkk
-MarioMartini
-sssr21013
-Den4ik1218
-gandgi
-DMITRY76716
-Blootish999
-Infensus
-Supaplex2016
-iamvladislavRS4
-David-NBK
-morris2k
-mishgan071
-Bosandrey
-Demmentii
-ASTRAHAN30ru
-Dmitry020261
-TatyanaGibridnay
-Kamazotazovod
-Iva202
-LDS90
-Artem2664
-YXTA11
-858858
-Manu
-AeroVlad152
-Ilnaz363
-T-WISH
-BormanE900XO
-maksimalekseev8
-Auduxa80
-Majer5
-megadeth78
-Vovantreser
-lexa-bear
-ArtemSpartak
-AGGRO30rus
-Schum777
-isa-2g
-Andreevich152
-MisterX72
-Alexander1603
-UZL-71
-ItsTony
-beeerdy
-PILOT-SBA1
-AutoBlogQX56
-Elenkanos
-Ganya-28rus
-Vetalka83
-vovik444
-Surgeron190
-ShvedEvgenich
-C77
-Vl4dislove
-VetalegMT
-sergiotuner
-WildW0lf
-Matvey224
-TirreY
-overdriver5
-Ermakov52
-VLadosra
-MaryDrive
-Nfoe
-0legPetrov
-iliazar
-v3110
-Dedmazay001
-OlegVi22
-Sergey-Uhta
-Dmitriymatray
-napriore68
-Seredin1988
-dg1999
-velikiystas
-ERA0008
-sektorgazahoi
-ArealseR
-Jaguar-nn
-DashkinPhilosop
-A770AA77
-ASTEL747
-andyesv
-Pistolet96
-Avenger2023
-VDVanyushin
-Danila2293
-Malver
-AndreyOrsha
-Art716
-AlexF27
-SergeiB1975
-VOVANkiroVag
-Politt59
-ElenaSecret
-LadaKursk46
-komi-bmw
-PandaAsp
-HPR-69
-PathfinderT
-ARAMCross
-Wedd
-overhaulind
-TRD777
-rauber1986
-Gryzlli
-RODNOOLYA59RUS
-Scorp164
-SEREGA159Perm
-SnotS
-ANATOLII1992
-Ayzenok
-kaicoldh
-PainterX
-Aprelman
-RamzesLyapa90
-Ivan-salnikov
-PandaRUS59
-zimnij
-RinaSoul
-Yozhikoff
-GDN2001
-FOX2001
-GogoleV91
-Dimas1381
-WiziZardio
-Murzhi
-ARBUZOV89
-Bozjan
-Pavel8337
-DeniVisota
-Borskiy
-Black462
-Hot-Dogs
-vodoprovodchig
-vvitalik590
-TOMERLAN
-Misha3258
-DariaTimofeewa59
-3Simon8
-VitaliiDNEPR
-Vanillla
-NoBrakess
-Siber41
-alexandrov1310
-Phoenix5555
-deka16v
-N111ck
-Nash78
-YumaYoshimure
-iDmster
-xDee-88
-MrGray163
-alexeystarygin81
-Fanat61
-JokerSasha
-43Andrey043
-DDorofeev
-Garik-mpei
-AHDREY
-AkmNkv
-Drejo
-somus01
-ivan27
-YstassAlex
-VlAudi
-ModesTSmith
-polfedand
-Ryzex
-Kry1ov
-Aleksandr027036
-ALI-GAMZAEV
-viktor-d21
-Sergeech89
-MUHI
-PhantomZeroOne
-Xpyct1990
-maverick13dk
-SeRSaNiCH
-rainset
-BrownDoberman
-Spnkl
-Korgemela
-Max300088
-Tobyshka
-SeniaTrF
-Imran21
-RussianOrthodox
-Artemka151
-VitaliyPro52
-GlavniiEnergetik
-Mixail14135
-S-Baskoni59
-Vanya59rus
-Maksimgaz21
-MBdriver
-Pavloveartem
-Idemitsu-Perm
-evgenych1covo
-IlyaYar76
-Smena
-Driver7487
-kacharavik
-GOPSik
-Orlovweekly
-leon0608
-eagle-nn` },
-    { name: 'Lada Калина «Гусиная лапка»', url: 'https://www.drive2.ru/r/lada/kalina_wagon/732782169788969140/followers/', data: `Faridusha321
-sawnoga22
-SergoS152
-COBRA-09
-Marinaaauto
-Schum777
-99Parts / 99Деталей
-MAXimum4u
-Novs
-Lttvjy
-Dimon585
-klindi
-131026
-DuHastV94eslavy4
-oOMarkOo
-CODE10
-VLadosra
-Romans007
-zlatovlaska26
-Dmitry163TMF
-vladimir120784
-Mars-01
-V555AO
-Ssblinov26
-DENWER-BR
-Gordon177
-Diablo8888
-SteaveStifler
-SerSu1
-GrantaVibe
-TRD777
-Egorzhur174
-Sashamehanic
-promodani
-Konstantinblch
-alexanderrr
-kalina-king
-V904
-Venokurof
-DeXXovich
-Sergei77610
-Andru102
-SimpleRaccon
-ShellAlex
-Serzh8973
-velikiystas
-VitallyP
-Dmitriymatray
-alexis783
-Nikita0989
-Amazing-Nice00
-majloy702
-yuri999
-Eagle7272
-style26rus
-Choreographer
-TanyaAndreii164
-DeMoN555668
-Sturm-D
-KMS20
-AlexeyShishkin4
-Pro100kach164
-Gentleman164
-824S
-M11V22N
-antoha556
-glotovsanya
-Vitasha626
-U99
-alekseidzrr
-BlackFinikk
-Iurii117
-cerega1977
-Hornet
-Fobos22
-NikaLubimova
-nazarovoz
-Yurok03
-vladimirr46
-OlegVi22
-MRS-09
-GiMnazist
-svd715
-Nikollla
-IldeFrance
-CoyoteBrown
-Shustriy195
-Vitia761
-Nicko89
-8clop
-Mikhail73577
-nikolay-konon
-permvelikay
-capral80
-BOBAH86
-SeverSL
-Pavel69rus69
-GOROD-156
-26Vov4ik26
-Quopa
-Focus3HatchBack
-Al2Ex2Ei
-gandgi
-Machoman1
-Mazdavod775
-Dark-Cat
-VlAudi
-Diman-sp
-Slayer2204
-Elysion-Samurai
-zakamsk59
-ewg866
-SemikR
-MisterX72
-Ajaks2012
-Karlyich
-Ramazan8787
-VeronichkaKaluga
-YumaYoshimure
-Alexey79879
-Smith71
-samuraj8
-ArturBlackCheR
-Douglas-krsk
-Novichok190
-Leonid-IX35
-RoAlexSer
-alkill
-Vitasik1983
-123VHC
-489041
-k1501980
-VAGwSB
-celerons1
-Carrara-CC
-dimaforza
-Pacan-Petrovich
-AsconaLEGEND
-Solomatin33rus
-stopuch
-Spectr505
-ZR600
-Rinat1337
-Madmrook
-GogoleV91
-ASH135
-Louis450
-Wetalij
-Romansan21
-Aspirin163
-AMGodes
-hvv1977
-F-2233
-Vimannd
-Byldakoff
-morris2k
-ASTRAHAN30ru
-AeroVlad152
-VDVanyushin
-Iva202
-Kamazotazovod
-Imran21
-S-Baskoni59
-SeRSaNiCH
-KaYIAkeR
-Dinosaur34
-OffScope
-Auduxa80
-mad-drive8
-Majer5
-megadeth78
-poltur
-lexa-bear
-Andreevich152
-UZL-71
-vovik444
-v3110
-sektorgazahoi
-LadaKursk46
-A770AA77
-PathfinderT
-PandaAsp
-ARAMCross
-Scorp164
-SEREGA159Perm
-ArtWayder
-PandaRUS59
-Vanya59rus
-Nickolay2706
-Glucky73` }
-  ]
-};
-$('#demo').onclick = () => {
-  $('#profile').value = 'https://www.drive2.ru/users/airumov/';
-  $('#tFollowing').value = DEMO.following;
-  $('#tFollowers').value = DEMO.followers;
-  $('#tCarFollowing').value = DEMO.carFollowing;
-  state.cars = DEMO.cars.map(c => ({ name: c.name, url: c.url, data: c.data }));
-  renderCars(); updateCounts(); save(); compute();
-};
+/* Демо-режим удалён — данные теперь приходят только из закладки или файла. */
 
-/* Кнопка расчёта */
-const cb = document.createElement('button');
-cb.className = 'warn'; cb.textContent = 'Проверить взаимность'; cb.id = 'computeBtn';
-cb.onclick = compute;
-$('#manualJson').parentNode.insertBefore(cb, $('#manualJson'));
+/* Кнопка расчёта (ручной ввод в запасном варианте) */
+$('#computeBtn').onclick = compute;
 
 /* ============ ТРЕКЕР ИЗМЕНЕНИЙ (diff с прошлой проверки) ============ */
 function ingestNew(data) {
@@ -2233,6 +844,7 @@ window.addEventListener('message', e => {
 
 /* ============ ПОИСК, ОТМЕТКИ, ТАБЫ МАШИН (обработчики) ============ */
 document.addEventListener('click', e => {
+  if (e.target.getAttribute && e.target.getAttribute('data-clearmarks')) { e.preventDefault(); marksCache = new Set(); saveMarks(); if (lastReport) renderReport(lastReport); toast('Отметки сброшены'); return; }
   const mk = e.target.getAttribute && e.target.getAttribute('data-mark');
   if (mk) { e.preventDefault(); e.stopPropagation(); toggleMark(mk); return; }
   const ex = e.target.getAttribute && e.target.getAttribute('data-expand');
@@ -2243,7 +855,6 @@ document.addEventListener('click', e => {
   if (dsec) openSecs[dsec.getAttribute('data-sec')] = dsec.hasAttribute('open');
 });
 $('#searchBox').addEventListener('input', e => { searchFilter = e.target.value; if (lastReport) renderReport(lastReport); });
-$('#clearMarks').addEventListener('click', () => { marksCache = new Set(); saveMarks(); if (lastReport) renderReport(lastReport); toast('Отметки сброшены'); });
 
 /* ============ PWA ============ */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
