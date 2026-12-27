@@ -1,0 +1,1841 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drive2 Mutuals — проверка взаимности подписок</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0f1115">
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--line:#262b35;--text:#e8ecf3;--muted:#8b93a3;--accent:#4da3ff;--accent2:#f5a623;--ok:#57c26b;--bad:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0 4px}
+h3{margin:18px 0 6px;font-size:15px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,textarea{width:100%;background:#0c0e12;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px;font:14px/1.4 inherit}
+textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+button{background:var(--accent);color:#08243f;border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;margin:6px 8px 0 0;font-size:14px}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+button.warn{background:var(--accent2);color:#3a2400}
+.small{font-size:13px;color:var(--muted)}
+.chip{display:inline-block;background:#1c2130;border:1px solid var(--line);border-radius:999px;padding:4px 10px;margin:4px 6px 0 0;font-size:13px;text-decoration:none;color:var(--text)}
+.chip.none{border-color:var(--bad);color:var(--bad)}
+.chip.car{border-color:var(--accent2)}
+.hidden{display:none}
+.count{font-size:12px;color:var(--muted);margin-top:4px}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center}
+#drop.over{border-color:var(--accent)}
+.bm{display:inline-block;background:var(--accent2);color:#3a2400;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none;border:1px dashed #7a5c1e;cursor:grab}
+details summary{cursor:pointer;color:var(--accent)}
+pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted)}
+.car-card{background:#12151c}
+.car-head{display:flex;gap:8px}
+.car-head input{flex:1}
+.steps{margin:0;padding-left:20px;font-size:14px;color:var(--muted)}
+.steps li{margin:4px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9999;max-width:90vw}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Drive2 Mutuals</h1>
+<p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
+
+<section class="card">
+  <h2>1. Собери данные закладкой</h2>
+  <ol class="steps">
+    <li>Перетащи кнопку в панель закладок браузера (или правый клик по ней → «Добавить в закладки»).</li>
+    <li>Открой на drive2.ru страницу <b>своего</b> профиля: drive2.ru/users/ТВОЙ_НИК/</li>
+    <li>Нажми закладку — она сама выкачает списки (подписки, подписчики, все твои машины) и скачает файл.</li>
+  </ol>
+  <p><a id="bm" class="bm" href="#">⬇️ Drive2: собрать списки</a></p>
+  <button class="ghost" id="bmCopy">Скопировать код закладки</button>
+  <details><summary class="small">Показать код закладки</summary><pre id="bmCode"></pre></details>
+</section>
+
+<section class="card">
+  <h2>2. Загрузи файл сбора</h2>
+  <div id="drop">
+    <p><b>Перетащи сюда файл drive2-&lt;ник&gt;.json</b></p>
+    <p class="small">или</p>
+    <label class="small" style="margin:0"><input type="file" id="file" accept=".json,application/json" style="width:auto;background:transparent;border:0"></label>
+  </div>
+  <p class="small" style="margin-top:10px">
+    <button class="ghost" id="demo">Демо: данные airumov</button>
+    <button class="ghost" id="export">Экспорт JSON</button>
+    <button class="danger" id="clear">Очистить</button>
+  </p>
+</section>
+
+<section class="card hidden" id="manual">
+  <h2>Ручной режим (запасной путь)</h2>
+  <label>Ник / URL профиля</label>
+  <input id="profile" placeholder="https://www.drive2.ru/users/nickname/">
+  <label>Подписки на людей (строки «Имя | /users/имя/» или просто имена)</label>
+  <textarea id="tFollowing"></textarea><div class="count" id="cFollowing"></div>
+  <button class="ghost" data-auto="following">Авто: первые 50</button>
+  <button class="ghost" data-paste="tFollowing">Вставить из буфера</button>
+  <label>Подписчики профиля</label>
+  <textarea id="tFollowers"></textarea><div class="count" id="cFollowers"></div>
+  <button class="ghost" data-auto="followers">Авто: первые 50</button>
+  <button class="ghost" data-paste="tFollowers">Вставить из буфера</button>
+  <div id="cars"></div>
+  <button class="ghost" id="addCar">+ Добавить машину</button>
+</section>
+<p class="small"><a href="#" id="toggleManual">Показать/скрыть ручной режим</a></p>
+
+<section class="card hidden" id="result"></section>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastTimer = 0;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4000); }
+
+/* ============ ЗАКЛАДКА-СБОРЩИК (запускается на drive2.ru) ============ */
+const COLLECTOR_SRC = `(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,12,16,.94);color:#e8ecf3;font:14px/1.6 monospace;padding:24px;overflow:auto;white-space:pre-wrap';
+  const prog = document.createElement('div');
+  ov.appendChild(prog);
+  const say = t => { prog.textContent = t; };
+  document.body.appendChild(ov);
+  try {
+    const nick = (location.pathname.match(/^\\/users\\/([^\\/?#]+)/) || [])[1];
+    if (!nick) throw new Error('Открой страницу СВОЕГО профиля: drive2.ru/users/НИК/');
+    const parse = html => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const m = new Map();
+      doc.querySelectorAll('.subs-user .c-username').forEach(a => { const h = a.getAttribute('href'); if (h) m.set(h, a.textContent.trim()); });
+      const more = doc.querySelector('[data-action="subscribe.more"]');
+      return { items: [...m.entries()].map(kv => kv[1] + ' | ' + kv[0]), more: more ? { type: more.getAttribute('data-type'), id: more.getAttribute('data-id'), key: more.getAttribute('data-key') } : null };
+    };
+    async function loadList(url, label) {
+      say(label + ': страница 1...');
+      const r = await fetch(url, { credentials: 'same-origin' });
+      if (!r.ok) throw new Error(label + ': HTTP ' + r.status);
+      let page = parse(await r.text());
+      const all = page.items.slice();
+      let guard = 0, stuck = 0;
+      while (page.more && all.length < 5000 && guard++ < 80) {
+        say(label + ': догрузка ' + (all.length + 1) + '...');
+        let added = 0, nextMore = null;
+        try {
+          const fd = new URLSearchParams({ type: page.more.type, id: page.more.id, key: page.more.key, after: String(all.length) });
+          const csrf = (window.d2Env && window.d2Env.formContext) ? Object.values(window.d2Env.formContext)[0] : '';
+          const rr = await fetch('/subscribe/more', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: fd });
+          if (rr.ok) {
+            let htmlPart = await rr.text();
+            const t = htmlPart.trim();
+            if (t[0] === '{' || t[0] === '[') {
+              htmlPart = '';
+              const walk = v => { if (htmlPart) return; if (typeof v === 'string') { if (v.indexOf('c-username') >= 0) htmlPart = v; } else if (v && typeof v === 'object') { for (const k in v) walk(v[k]); } };
+              walk(JSON.parse(t));
+            }
+            if (htmlPart) {
+              const next = parse(htmlPart);
+              const known = new Set(all.map(x => x.split(' | ')[1]));
+              next.items.forEach(it => { const h = it.split(' | ')[1]; if (!known.has(h)) { all.push(it); added++; } });
+              nextMore = next.more;
+            }
+          }
+        } catch (e) {}
+        if (!added) { stuck++; if (stuck >= 2) break; } else stuck = 0;
+        page.more = nextMore || page.more;
+        if (!nextMore) break;
+        await wait(400);
+      }
+      return all;
+    }
+    say('Профиль: ' + nick);
+    const following = await loadList('/users/' + nick + '/following', 'Подписки');
+    const followers = await loadList('/users/' + nick + '/followers', 'Подписчики');
+    say('Ищу машины в профиле...');
+    const pr = await fetch('/users/' + nick + '/', { credentials: 'same-origin' });
+    const pdoc = new DOMParser().parseFromString(await pr.text(), 'text/html');
+    const seen = new Set();
+    const carLinks = [];
+    pdoc.querySelectorAll('a[href^="/r/"]').forEach(a => {
+      const h = (a.getAttribute('href') || '').replace(/\\/+$/, '');
+      const idm = h.match(/\\/(\\d{6,})\\/?$/);
+      if (!idm || seen.has(idm[1])) return;
+      seen.add(idm[1]);
+      carLinks.push({ url: h, name: (a.getAttribute('title') || a.textContent || '').trim() || h });
+    });
+    const cars = [];
+    for (const c of carLinks.slice(0, 12)) {
+      try {
+        const list = await loadList(c.url + '/followers/', 'Машина: ' + c.name);
+        if (list.length) cars.push({ url: c.url, name: c.name, nicks: list });
+      } catch (e) { say('Пропуск ' + c.url + ': ' + e.message); }
+      await wait(300);
+    }
+    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, cars: cars };
+    const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'drive2-' + nick + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    say('Готово! Подписки: ' + following.length + ', подписчики: ' + followers.length + ', машин с подписчиками: ' + cars.length);
+    const hint = document.createElement('div');
+    hint.textContent = 'Файл drive2-' + nick + '.json скачан — открой приложение Drive2 Mutuals и загрузи его.';
+    ov.appendChild(hint);
+    const b = document.createElement('button');
+    b.textContent = 'Закрыть';
+    b.style.cssText = 'margin-top:16px;font:14px monospace;padding:8px 16px';
+    b.onclick = () => ov.remove();
+    ov.appendChild(b);
+  } catch (e) {
+    say('Ошибка: ' + (e && e.message ? e.message : e));
+    const hint = document.createElement('div');
+    hint.textContent = 'Открой страницу СВОЕГО профиля (drive2.ru/users/НИК/), войди в аккаунт и запусти закладку ещё раз.';
+    ov.appendChild(hint);
+    const b = document.createElement('button');
+    b.textContent = 'Закрыть';
+    b.style.cssText = 'margin-top:16px;font:14px monospace;padding:8px 16px';
+    b.onclick = () => ov.remove();
+    ov.appendChild(b);
+  }
+})()`;
+$('#bm').href = 'javascript:' + encodeURIComponent(COLLECTOR_SRC);
+$('#bmCode').textContent = 'javascript:' + encodeURIComponent(COLLECTOR_SRC);
+$('#bmCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText('javascript:' + encodeURIComponent(COLLECTOR_SRC)); toast('Код закладки скопирован'); }
+  catch (e) { toast('Не удалось скопировать — скопируй код из блока «Показать код закладки»'); }
+};
+
+/* ============ СОСТОЯНИЕ ============ */
+let state = { profile: '', following: '', followers: '', cars: [] };
+function parseLines(text) {
+  const out = [];
+  (text || '').split(/\r?\n/).forEach(l => {
+    l = l.trim();
+    if (!l || l[0] === '#') return;
+    const i = l.indexOf(' | ');
+    if (i > 0) out.push({ n: l.slice(0, i).trim(), h: l.slice(i + 3).trim() });
+    else out.push({ n: l, h: '' });
+  });
+  return out;
+}
+const keyOf = x => x.h ? x.h.toLowerCase() : ('/users/' + x.n.toLowerCase() + '/');
+const linkOf = x => x.h || ('/users/' + x.n.toLowerCase() + '/');
+
+function save() {
+  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, cars: state.cars })); } catch (e) {}
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem('d2m-v1') || 'null');
+    if (!d) return;
+    $('#profile').value = d.profile || '';
+    $('#tFollowing').value = d.following || '';
+    $('#tFollowers').value = d.followers || '';
+    state.cars = d.cars || [];
+    renderCars();
+    updateCounts();
+  } catch (e) {}
+}
+
+/* ============ РЕНДЕР МАШИН ============ */
+function updCount(el, v) { el.textContent = 'Записей: ' + parseLines(v).length; }
+function renderCars() {
+  const host = $('#cars');
+  host.innerHTML = '';
+  state.cars.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'card car-card';
+    d.innerHTML =
+      '<div class="car-head"><input class="car-name" placeholder="Название машины"><button class="danger" data-del="' + i + '">Удалить</button></div>' +
+      '<label>Ссылка на подписчиков машины</label>' +
+      '<input class="car-url" placeholder="https://www.drive2.ru/r/brand/model/123/followers/">' +
+      '<label>Список подписчиков</label>' +
+      '<textarea class="car-data"></textarea><div class="count"></div>' +
+      '<button class="ghost" data-car-auto="' + i + '">Авто: первые 50</button>' +
+      '<button class="ghost" data-car-paste="' + i + '">Вставить из буфера</button>';
+    d.querySelector('.car-name').value = c.name || '';
+    d.querySelector('.car-url').value = c.url || '';
+    d.querySelector('.car-data').value = c.data || '';
+    d.querySelector('.car-name').addEventListener('input', e => { state.cars[i].name = e.target.value; save(); });
+    d.querySelector('.car-url').addEventListener('input', e => { state.cars[i].url = e.target.value; save(); });
+    d.querySelector('.car-data').addEventListener('input', e => { state.cars[i].data = e.target.value; updCount(d.querySelector('.count'), e.target.value); save(); });
+    updCount(d.querySelector('.count'), c.data || '');
+    host.appendChild(d);
+  });
+}
+$('#cars').addEventListener('click', e => {
+  const del = e.target.getAttribute('data-del');
+  if (del !== null) { state.cars.splice(+del, 1); renderCars(); save(); return; }
+  const ai = e.target.getAttribute('data-car-auto');
+  if (ai !== null) autoFill(state.cars[+ai].url, v => { state.cars[+ai].data = v; renderCars(); updateCounts(); save(); }, e.target);
+  const pi = e.target.getAttribute('data-car-paste');
+  if (pi !== null) pasteTo(v => { state.cars[+pi].data = v; renderCars(); updateCounts(); save(); });
+});
+$('#addCar').onclick = () => { state.cars.push({ name: '', url: '', data: '' }); renderCars(); save(); };
+
+/* ============ СЧЁТЧИКИ И БУФЕР ============ */
+function updateCounts() {
+  updCount($('#cFollowing'), $('#tFollowing').value);
+  updCount($('#cFollowers'), $('#tFollowers').value);
+}
+$('#tFollowing').addEventListener('input', e => { updCount($('#cFollowing'), e.target.value); save(); });
+$('#tFollowers').addEventListener('input', e => { updCount($('#cFollowers'), e.target.value); save(); });
+$('#profile').addEventListener('input', save);
+
+async function pasteTo(cb) {
+  try { cb(await navigator.clipboard.readText()); }
+  catch (e) { toast('Браузер не дал доступ к буферу — вставь через Ctrl+V'); }
+}
+document.addEventListener('click', e => {
+  const p = e.target.getAttribute && e.target.getAttribute('data-paste');
+  if (p) pasteTo(v => { $('#' + p).value = v.trim(); updateCounts(); save(); });
+});
+
+/* ============ АВТО-ЗАГРУЗКА (первые 50 через публичный прокси) ============ */
+const PROXIES = [
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u)
+];
+async function fetchPage(url) {
+  for (const p of PROXIES) {
+    try {
+      const r = await fetch(p(url));
+      if (r.ok) {
+        const t = await r.text();
+        if (t && t.indexOf('c-username') >= 0) return t;
+      }
+    } catch (e) {}
+  }
+  throw new Error('прокси не ответили');
+}
+async function autoFill(url, cb, btn) {
+  if (!url) { toast('Сначала укажи профиль или ссылку на машину'); return; }
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Загрузка…';
+  try {
+    const { items, hasMore } = parseHtml(await fetchPage(url));
+    cb(items.map(x => x.n + ' | ' + x.h).join('\n'));
+    toast('Получено ' + items.length + (hasMore ? '. На странице есть ещё — добери закладкой.' : ''));
+  } catch (e) { toast('Не вышло: ' + e.message); }
+  btn.disabled = false; btn.textContent = old;
+}
+function parseHtml(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const items = [];
+  doc.querySelectorAll('.subs-user .c-username').forEach(a => items.push({ n: a.textContent.trim(), h: a.getAttribute('href') || '' }));
+  return { items, hasMore: !!doc.querySelector('[data-action="subscribe.more"]') };
+}
+document.addEventListener('click', e => {
+  const a = e.target.getAttribute && e.target.getAttribute('data-auto');
+  if (!a) return;
+  const nick = ($('#profile').value.match(/users\/([^\/?#]+)/) || [])[1];
+  const url = a === 'following'
+    ? (nick ? 'https://www.drive2.ru/users/' + nick + '/following' : '')
+    : (nick ? 'https://www.drive2.ru/users/' + nick + '/followers' : '');
+  autoFill(url, v => { $('#' + (a === 'following' ? 'tFollowing' : 'tFollowers')).value = v; updateCounts(); save(); }, e.target);
+});
+
+/* ============ ИМПОРТ / ЭКСПОРТ / ДЕМО ============ */
+function normalizeImport(data) {
+  const conv = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + (x.h ? ' | ' + x.h : '')));
+  return {
+    profile: data.profile || '',
+    following: conv(data.following).join('\n'),
+    followers: conv(data.followers).join('\n'),
+    cars: (data.cars || []).map(c => ({ name: c.name || '', url: c.url || '', data: conv(c.nicks || (typeof c.data === 'string' ? c.data.split(/\r?\n/) : c.data) || []).join('\n') }))
+  };
+}
+function applyData(d) {
+  $('#profile').value = d.profile ? (d.profile.startsWith('http') ? d.profile : 'https://www.drive2.ru/users/' + d.profile + '/') : '';
+  $('#tFollowing').value = d.following;
+  $('#tFollowers').value = d.followers;
+  state.cars = d.cars;
+  renderCars(); updateCounts(); save(); compute();
+}
+async function handleFile(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (e) { toast('Это не JSON-файл'); return; }
+  if (!data.following && !data.cars) { toast('В файле нет списков подписок'); return; }
+  applyData(normalizeImport(data));
+  toast('Данные загружены: ' + file.name);
+}
+$('#file').addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+const drop = $('#drop');
+['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+
+$('#export').onclick = () => {
+  const blob = new Blob([JSON.stringify({ app: 'drive2-mutuals', v: 1, profile: $('#profile').value, following: parseLines($('#tFollowing').value), followers: parseLines($('#tFollowers').value), cars: state.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data).map(x => x.n + ' | ' + x.h) })) }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'drive2-mutuals-export.json';
+  a.click();
+};
+$('#clear').onclick = () => {
+  if (!confirm('Очистить все введённые данные?')) return;
+  localStorage.removeItem('d2m-v1');
+  state = { profile: '', following: '', followers: '', cars: [] };
+  $('#profile').value = ''; $('#tFollowing').value = ''; $('#tFollowers').value = '';
+  renderCars(); updateCounts(); $('#result').classList.add('hidden');
+};
+
+$('#toggleManual').onclick = e => { e.preventDefault(); $('#manual').classList.toggle('hidden'); };
+
+/* ============ РАСЧЁТ ============ */
+function compute() {
+  const following = parseLines($('#tFollowing').value);
+  const followers = parseLines($('#tFollowers').value);
+  if (!following.length) { toast('Сначала загрузи список подписок'); return; }
+  const cars = [];
+  state.cars.forEach(c => {
+    const list = parseLines(c.data);
+    if (list.length) cars.push({ name: c.name || 'Машина', set: new Set(list.map(keyOf)) });
+  });
+  const fset = new Set(followers.map(keyOf));
+  const subSet = new Set(following.map(keyOf));
+  const direct = [], via = [], none = [];
+  following.forEach(s => {
+    const k = keyOf(s);
+    if (fset.has(k)) { direct.push(s); return; }
+    const cs = [];
+    cars.forEach(c => { if (c.set.has(k)) cs.push(c.name); });
+    if (cs.length) via.push({ s, cars: cs }); else none.push(s);
+  });
+  const reverse = followers.filter(f => !subSet.has(keyOf(f)));
+  renderReport({ following, followers, direct, via, none, reverse });
+}
+function renderReport(r) {
+  const box = $('#result');
+  box.classList.remove('hidden');
+  const chips = arr => arr.map(x => '<a class="chip" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '">' + esc(x.n) + '</a>').join('') || '<span class="small">— нет</span>';
+  let html = '<h2>Результат</h2>';
+  html += '<p class="small">Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Машин учтено: ' + carsCount() + '</p>';
+  html += '<p><b>Итого взаимных: ' + (r.direct.length + r.via.length) + ' из ' + r.following.length + '</b></p>';
+  html += '<h3>Взаимные напрямую (' + r.direct.length + ')</h3>' + chips(r.direct);
+  if (r.via.length) {
+    html += '<h3>Взаимные через машины (' + r.via.length + ')</h3>';
+    html += r.via.map(v => '<a class="chip car" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(v.s)) + '">' + esc(v.s.n) + ' · ' + esc(v.cars.join(' + ')) + '</a>').join('');
+  }
+  html += '<h3>Нет взаимности (' + r.none.length + ')</h3>' + chips(r.none);
+  html += '<details style="margin-top:16px"><summary>Обратный список: подписаны на тебя, а ты на них — нет (' + r.reverse.length + ')</summary><p class="small">' + chips(r.reverse) + '</p></details>';
+  box.innerHTML = html;
+  box.scrollIntoView({ behavior: 'smooth' });
+}
+window.compute = compute;
+function carsCount() { return state.cars.filter(c => parseLines(c.data).length).length; }
+
+/* ============ ДЕМО (реальные данные airumov от 17.12.2026) ============ */
+const DEMO = {
+  profile: 'airumov',
+  following: `Gad-men
+maksimpassim
+TD-TD
+Faridusha321
+vooll5
+vladouzi
+viktor-d21
+kiryha860
+AMUR-REGION
+COBRA-09
+Krukoff1
+AlexanderKostin
+Dmasssskrsk
+Pechora400
+Alexey79879
+Dimon585
+VasiliyFenenko
+Saniksanik2010
+Gruz4ik31
+Leonid-IX35
+Andrew26-10
+CODE10
+zlatovlaska26
+DuHastV94eslavy4
+131026
+UgenT
+Maxsel84
+Konstantin1544
+pasha2004
+Zombi58Cats
+Tatarinnavage
+el-lehandro
+drogon88
+123VHC
+Voskhod-3m1
+SergeyPVK
+masive
+Mars-01
+ToshaSteel
+Evgenika0312
+SuffX10
+Sevenfoots
+Ragnar42
+vladimir120784
+V555AO
+MaxBrowdy
+Audi-Wektor
+Ssblinov26
+warhider
+Iqor-48
+AlexVW67
+SteaveStifler
+SerSu1
+gangsta477
+Icecreamair
+Solomatin33rus
+BimmerP737B39rus
+lexa87134
+Assistems
+Gleave
+HellOfPrice
+Den1sio
+Vitia761
+samuraj8
+SeregaLoginov
+b00merpasha
+ANATOLICH-211
+PugachevARM
+Diepholz78
+velikiystas
+VitallyP
+Mr-ZvaricH
+GogoleV91
+Amazing-Nice00
+Cazbic
+Choreographer
+diz234
+DeMoN555668
+JR069
+dast1er
+nsms94
+AlexeyShishkin4
+SHEIDER1
+TanyaAndreii164
+Ardat0v
+Raa8
+ALEKO050
+Pattrol
+RoAlexSer
+ionemamay
+aleksei9520
+radyan116
+astgmk
+MarioMartini
+PhantomZeroOne
+AutoBlogQX56
+Art716
+ElenaSecret
+PathfinderT
+ARAMCross
+ANATOLII1992
+kaicoldh
+valerik063
+Neld
+PandaRUS59
+TOMERLAN
+Vanya59rus
+damapic`,
+  followers: `Gad-men
+maksimpassim
+TD-TD
+Faridusha321
+vooll5
+vladouzi
+viktor-d21
+kiryha860
+AMUR-REGION
+COBRA-09
+Marinaaauto
+BMWEkb166
+Ravenous
+Krukoff1
+AlexanderKostin
+Dmasssskrsk
+Artem2664
+Pechora400
+Alexey79879
+Dimon585
+VasiliyFenenko
+Saniksanik2010
+Gruz4ik31
+Leonid-IX35
+flopyaaaaaaaaaaa
+Andrew26-10
+CODE10
+DuHastV94eslavy4
+131026
+UgenT
+Maxsel84
+pasha2004
+Zombi58Cats
+Konstantin1544
+Tatarinnavage
+el-lehandro
+drogon88
+Voskhod-3m1
+SergeyPVK
+masive
+Mars-01
+ToshaSteel
+Evgenika0312
+SuffX10
+Sevenfoots
+Ragnar42
+vladimir120784
+V555AO
+MaxBrowdy
+Audi-Wektor
+Iqor-48
+warhider
+Ssblinov26
+AlexVW67
+SteaveStifler
+DyadyaKolya702ru
+SerSu1
+gangsta477
+KGB62
+Solomatin33rus
+Icecreamair
+BimmerP737B39rus
+lexa87134
+Assistems
+Gleave
+HellOfPrice
+Venokurof
+Den1sio
+Vitia761
+PTG
+PugachevARM
+Diepholz78
+VitallyP
+Mr-ZvaricH
+Aleksei0057
+Amazing-Nice00
+Eagle7272
+Ivan2579
+Choreographer
+DeMoN555668
+diz234
+JR069
+KMS20
+dast1er
+Gazzzooo
+OSOBb
+GogoleV91
+AAdamych
+AlexeyShishkin4
+SHEIDER1
+delandgmbh
+Denruss
+DmitriyKrayts
+antoha556
+ReuPult
+Esafe
+TanyaAndreii164
+Ardat0v
+Iurii117
+Hornet
+Len534
+GiMnazist
+UralUazMan
+Sedary
+PulseRaiser
+capral80
+BOBAH86
+SeverSL
+Focus3HatchBack
+Rudentsov
+SergSergevich
+MIKHAIL-MAIN
+Rash12871
+zakamsk59
+ewg866
+Vladimir2022-1
+BorodaNaic
+MisterX72
+k1501980
+TipOptimist
+VeronichkaKaluga
+Kasim2001
+OldMelnikov
+Raa8
+samuraj8
+ALEKO050
+Pattrol
+IDomina
+miroden
+Novichok190
+SeregaLoginov
+Zlydnevval
+123VHC
+VAGwSB
+2BadCat
+Aleksei111393
+JustRM
+dimaforza
+CrazyLelik
+Pacan-Petrovich
+Spectr505
+Supaplex2016
+sprin5
+Kelevra-10
+MrShkot
+Wetalij
+aleksei9520
+shcat
+Atomic59
+Smuggler757
+AndreyOgarkov
+OgrUy
+b00merpasha
+Shaman73rus
+MarioMartini
+Demmentii
+Pavel8337
+Vanillla
+Iva202
+alexandrov1310
+Imran21
+858858
+PhantomZeroOne
+T-WISH
+OffScope
+ArtemSpartak
+YstassAlex
+Nikipups59
+AutoBlogQX56
+Matvey224
+dg1999
+velikiystas
+Danila2293
+Pistolet96
+Art716
+PathfinderT
+ARAMCross
+SEREGA159Perm
+SnotS
+ANATOLII1992
+PandaRUS59
+Neld
+valerik063
+3Simon8
+YumaYoshimure
+Fanat61
+DDorofeev
+AHDREY
+Sergeech89
+rainset
+Vanya59rus
+ProCeed8990
+MMikhaylovskiy
+Pokenom
+GOPSik
+Orlovweekly
+leon0608
+ZenGo
+SCANER059
+aptemgrid2010
+damapic
+vetluga777`,
+  cars: [
+    { name: 'Kia Pro_Ceed «PRO_вер(ен)ный_ДРУГ»', url: 'https://www.drive2.ru/r/kia/pro_ceed/1045131/followers/', data: `Fatkhutd1nov
+Kolotoosha
+TD-TD
+Denis-1704
+Gad-men
+Tula71Jolion
+maksimpassim
+Rinat990
+Daemoonlight
+VivereBene
+Bazui002
+Faridusha321
+JizzyG
+sobolevv
+takaiyama
+miketechni
+AngreeGirl
+BAT-DV28
+ktnSAt
+Sineponte
+Viktoriyamason
+BRScars
+Milka959
+SlaYeRR
+AMUR-REGION
+4O8
+KAZANSKIHAN
+Owl22
+COBRA-09
+Aleksandr10005
+VoditelMazdbl
+AKallina
+Marinaaauto
+Vanya-444
+BMWEkb166
+4K6RMA
+AleksMinsk7
+Nonyrik
+kiryha860
+Ravenous
+vladb2016
+scr1988
+Diman134rus1988
+Romantish
+STRANNIK-31
+RusPolovets
+NvrskST
+Khant186
+Krukoff1
+mishavred
+99Parts / 99Деталей
+AleksandraSLK
+BlackFord142
+Samodelkenn
+chelovek1982
+Spaes
+Panduh
+Rockyyy
+vladouzi
+RoAChik
+Novs
+UgenT
+MESSERSCHMITT88
+alesha-tank
+sEErgOOOo
+Lttvjy
+AlexanderKostin
+Dimon585
+Catcher1
+mix-mix
+Shurik19926
+VasiliyFenenko
+Kovaliuk
+jwitness
+Victory66
+Aladyshew
+Saniksanik2010
+Kirill844
+Gruz4ik31
+flopyaaaaaaaaaaa
+UnitB
+klindi
+100avant
+Honda159ru
+mashuzzz
+Kairun
+Andrew26-10
+TERMZ
+SergoS152
+MishkaOpel
+Master-Yoba
+nik626
+Mihail14RegionKZ
+131026
+zapal91
+Konstantin274
+A4Viktor
+JOHNY817
+Rihhana
+Maxsel84
+Tanyshka763
+Konstantin1544
+ImPReZ
+Igvard86
+Emil1221
+Zombi58Cats
+b0n3
+Blonda662
+MaksimSirotin
+EfraWL
+oOMarkOo
+GERMAN-official
+yeahbaby77
+DuHastV94eslavy4
+Atlon
+Alex703-85
+el-lehandro
+KotoFF
+TheChosen-1
+CODE10
+drogon88
+Voskhod-3m1
+PalllM
+Speedy30rus
+Valparaiscente
+SergeyPVK
+Dandy8
+pixelboss
+zlatovlaska26
+AlexRomario
+masive
+Oigen-ES
+serdon
+ToshaSteel
+vovka273
+Oleg38338
+Evgenika0312
+Savage-HondaZ
+Japan-avto
+666METEOR666
+HardElectro
+Slavik-56
+PASEBO
+Dog74
+SuffX10
+GlebGromoV
+SShadowFiend
+Sevenfoots
+Sayonaru
+svoichenko
+Vidoqe
+Brat2WB
+Pechora400
+SazonovAA
+Dmitry163TMF
+San4o720
+Bombaprior
+Ragnar42
+Meln404
+vladimir120784
+IvanSkiff
+Miha2e
+PoroxDrive
+V555AO
+MaxBrowdy
+lumonRu
+sazonova555
+Leon89
+Anyb1s
+StasKRSK757
+mkayrat
+NikitaKorotenko
+Am1ekulA
+Chernyak0ff
+ShRINO
+KirSanych84
+Morolf56
+arxodit
+ITSAuto
+PaulNick
+Iqor-48
+warhider
+A-Miron
+RA6FNQ
+Lexxma
+AlexVW67
+Diablo8888
+sergeigto
+1ntercept
+bankir876
+Kostantin227
+Virtu0Zzz
+MAXimum4u
+Morozov-Life
+vikk555
+SteaveStifler
+Gogatoporrr
+Pit-Bull888
+Dmasssskrsk
+Saney1979
+Mannish-B
+IvanXVI
+Carfagene
+rovergramm
+SerSu1
+Ardinel
+Da4nick
+Anton-89RU
+KGB62
+Icecreamair
+BimmerP737B39rus
+DmTarz
+LexKra
+UMEDBEK
+SplashOne
+Sanchellloo
+morjkD2
+Serge053
+JimPank
+Ant-Stalnov
+lexa87134
+Egorzhur174
+7VS
+DENWER-BR
+Sashamehanic
+EvgCroft
+aprior100
+WOLF190
+AlmetTatarin
+tailcontrol
+Maxxbassable
+Tolliswem
+kepik68
+pterodactyl
+WayDownWeGo
+ObsidiAnn
+Mak2014
+promodani
+Am46
+maximus235
+Lem7
+Konstantinblch
+Slavon82rus
+KR3
+ArDentt
+BBBBeNDeRRRR
+kalina-king
+vladikson
+Gleave
+Dimonchick75
+montorc
+HellOfPrice
+alexanderrr
+Allpofig
+V904
+Julya922
+Venokurof
+Nick-Green
+MishanyaW
+SimpleRaccon
+Den1sio
+Bushik
+ShellAlex
+DeXXovich
+MacTavish71
+Konstantin-1965
+FENIX-57
+LIGHTDA7S
+PTG
+GrantaVibe
+ANATOLICH-211
+Aleksandr33RUSS
+Andru102
+PugachevARM
+arabka
+Diepholz78
+Serzh8973
+Ilya-2107
+WOWEC
+HuKuToC159
+5kza
+VitallyP
+maksixx
+Mars-01
+KAS757
+project93
+Fenix10
+SEREGAGUSEV
+makc53
+SergeyToriAuto
+MikulskyStan
+DiMarzio57
+Sorokin-kk
+Aviator-KMV
+Aleksei0057
+lvan1991
+Nikita0989
+Acharnes
+Zizeron2000
+Luckyi
+Mr-ZvaricH
+visokolik
+Amazing-Nice00
+44Mikhail
+Assistems
+yuri999
+Kurorttnik
+HookahSerGGo
+komar48
+Cazbic
+MK8rzn
+Eagle7272
+Kostya-13rus
+mihal-mihailych
+Ivan2579
+Lavroffff
+Tatarinnavage
+Choreographer
+DeMoN555668
+diz234
+JR069
+Pzm76
+Sturm-D
+ArchyMunch
+Vadim-Kerch
+1belG
+dast1er
+CodyObey
+style26rus
+Golitsyno
+vooll5
+VedroKrovi
+Zaboy
+PhilipPLANB
+Gazzzooo
+speedyman
+DanieI68
+Rekun-A
+OSOBb
+phelenn
+majloy702
+Lambda223
+PriusS126
+nsms94
+AAdamych
+MaksiAka
+Dan313
+AlexeyShishkin4
+Shurin150
+NIK787
+kach601z
+BlaccHollywood
+Evildoc05
+Magic631
+SHEIDER1
+Pro100kach164
+delandgmbh
+Gentleman164
+MYX0M0P
+To4ka88
+MrFrol40rus
+ash55
+824S
+DmitriyKrayts
+Urban-Dude
+Snack72
+CeedVenom
+GTRTeam19rus
+DmitryBY1
+Stallker
+potap8209
+pecypc01
+prudnikov1997
+antoha556
+HeavyMetal03
+maxwrangler
+ReuPult
+Esafe
+Vitalik944
+glotovsanya
+gizzerr
+Mikhail139
+Lexa71ru
+Vitasha626
+Pitbaik
+U99
+nickname-nick
+denisok678
+TanyaAndreii164
+PakhaAltai
+Ardat0v
+Denruss
+555serg21
+SergDob
+vsv83
+Struna118
+Al2Ex2Ei
+Pokemon98
+loens
+alekseidzrr
+stipp
+Iurii117
+cerega1977
+Hornet
+effRo
+Fobos22
+berkcut
+Len534
+Brown-ale
+trek26rus
+NikaLubimova
+SeaBear
+AVT0IMAGE
+nazarovoz
+huligan8708
+Andrey50071
+AndreyanAV
+vladimirr46
+Tigermanrus
+Prostodimasik86
+AGennadievich
+svd715
+Arik72
+Evlaleks
+Andrey020686
+Deniska-86rus
+UK78701
+RainbowZ
+MRS-09
+Falassi
+Volk-AmFitAmin
+Nikollla
+Dobrynya75
+livenevermind
+NikSmlMsk
+IldeFrance
+CoyoteBrown
+Shustriy195
+mozayka86
+badliners
+skrudj89
+Vitia761
+demi1313
+Nicko89
+Vasgen74
+UralUazMan
+Sedary
+anton33rusmurom
+RJJollyRoger
+8clop
+Byldakoff
+GiMnazist
+PulseRaiser
+permvelikay
+Mikhail73577
+capral80
+BOBAH86
+zavgar-MLX
+SeverSL
+Crow182
+Alex322223
+Master-Astral
+Chameleon198
+brother4x
+26Vov4ik26
+Mazdavod775
+Quopa
+Everlast36
+vadimovich57
+Machoman1
+Alexander005
+RinatUfa77
+AmigaA
+Zloi-Soldat
+Rudentsov
+specialist2011
+NIAGARIK
+Yurok03
+FedotovKA
+Dark-Cat
+Pahan85
+SergSergevich
+Denek163
+Dim4ug
+Ssblinov26
+BlackKabano
+Rash12871
+MIKHAIL-MAIN
+Diman-sp
+wanted063
+gangsta477
+Jack92
+MorrisRX
+ANDREI-GURIN
+zakamsk59
+ewg866
+vic-vla
+Vladimir2022-1
+Viastyle
+BorodaNaic
+DESANT-NT
+JurdoSSS
+Andrey80MSK
+ThePerfect-Enemy
+Garnett2
+TipOptimist
+mosk407
+LANCERATI
+Frunchik
+DimarikSh
+Ramazan8787
+SinoTune
+VeronichkaKaluga
+SureKit
+Alexey79879
+DesRV
+Andreysave1
+Kasim2001
+Zomb1e
+ALEKO050
+Pattrol
+Vadim82rus
+samuraj8
+M11V22N
+Raa8
+KMB26RUS
+DimaMoskvich
+Dmitro438
+Smith71
+IDomina
+seregaatl22rus
+Romans007
+BlackFinikk
+miroden
+Lanserzero
+ArturBlackCheR
+Novichok190
+LexerSpeedyracer
+SeregaLoginov
+RomanPospelov
+GOCHANSTIN
+Neld
+Leonid-IX35
+Joni26rus
+Shkwarka
+Vitasik1983
+alkill
+Satkonn
+Zlydnevval
+Artoxan
+123VHC
+k1501980
+AlekCX5
+SashaMihai
+Aleksei111393
+davidenko86
+VAGwSB
+NATOvec
+Tyuu
+NorthShooter
+shyne2boyz
+celerons1
+ANDI711
+2BadCat
+Johny40rus
+Expert31
+pinachet1989
+misterfoxik
+Misha73rus
+Carrara-CC
+dimaforza
+CrazyLelik
+Pacan-Petrovich
+Lededefff35
+Brokkoli31
+shev444enko
+klima06
+Oktan
+Evgeny860
+Vladimir790ru
+Deniiiis
+twixti
+AsconaLEGEND
+Solomatin33rus
+Sugar163
+Spectr505
+Matr0SKin
+meow6eton
+VsevolodN
+stopuch
+Mehanic300
+JustRM
+dokk99
+sprin5
+iVitCap
+Kelevra-10
+LlokTokof777
+ZR600
+MrShkot
+Britanec74
+qwertynch1k
+Olevandr
+Sergey42045
+Konstantin-SKV82
+Geemini
+Wh1teBear
+DmitriyNsk828
+Rinat1337
+Krosav4ik
+Artvas89
+Madmrook
+LifeEnergy
+064region064
+Louis450
+Wetalij
+FesTival-163
+ToxaPlut
+Dimon-1989
+Evongelion
+Driver77rus
+DGEK218
+burdobd
+OffScope
+23Ewgen
+aleksei9520
+Flodhast
+OstapenkoV
+Psychos
+Fly1971
+Furious32
+Alex614
+Atomic59
+meowxsn
+Semenovv48rus
+MrSoll
+lilumilu
+MGavrilow
+AMGodes
+radyan116
+ALEXLEXD
+hvv1977
+Jeka4444
+333HunteR163
+zhenek1980
+iWrite
+shcat
+Dima32-Bryansk
+Miss-Kashirka98
+AndreyOgarkov
+President-Evil89
+Liss222
+Legion40
+belovvano
+b00merpasha
+AvtoMotoBrat48
+OgrUy
+peter258
+Kurskii
+AngelinaDrain
+Blackcx5
+andreychadyk
+Shaman73rus
+Maria164
+Sergei33162
+F-2233
+astgmk
+DemonSmkk
+MarioMartini
+sssr21013
+Den4ik1218
+gandgi
+DMITRY76716
+Blootish999
+Infensus
+Supaplex2016
+iamvladislavRS4
+David-NBK
+morris2k
+mishgan071
+Bosandrey
+Demmentii
+ASTRAHAN30ru
+Dmitry020261
+TatyanaGibridnay
+Kamazotazovod
+Iva202
+LDS90
+Artem2664
+YXTA11
+858858
+Manu
+AeroVlad152
+Ilnaz363
+T-WISH
+BormanE900XO
+maksimalekseev8
+Auduxa80
+Majer5
+megadeth78
+Vovantreser
+lexa-bear
+ArtemSpartak
+AGGRO30rus
+Schum777
+isa-2g
+Andreevich152
+MisterX72
+Alexander1603
+UZL-71
+ItsTony
+beeerdy
+PILOT-SBA1
+AutoBlogQX56
+Elenkanos
+Ganya-28rus
+Vetalka83
+vovik444
+Surgeron190
+ShvedEvgenich
+C77
+Vl4dislove
+VetalegMT
+sergiotuner
+WildW0lf
+Matvey224
+TirreY
+overdriver5
+Ermakov52
+VLadosra
+MaryDrive
+Nfoe
+0legPetrov
+iliazar
+v3110
+Dedmazay001
+OlegVi22
+Sergey-Uhta
+Dmitriymatray
+napriore68
+Seredin1988
+dg1999
+velikiystas
+ERA0008
+sektorgazahoi
+ArealseR
+Jaguar-nn
+DashkinPhilosop
+A770AA77
+ASTEL747
+andyesv
+Pistolet96
+Avenger2023
+VDVanyushin
+Danila2293
+Malver
+AndreyOrsha
+Art716
+AlexF27
+SergeiB1975
+VOVANkiroVag
+Politt59
+ElenaSecret
+LadaKursk46
+komi-bmw
+PandaAsp
+HPR-69
+PathfinderT
+ARAMCross
+Wedd
+overhaulind
+TRD777
+rauber1986
+Gryzlli
+RODNOOLYA59RUS
+Scorp164
+SEREGA159Perm
+SnotS
+ANATOLII1992
+Ayzenok
+kaicoldh
+PainterX
+Aprelman
+RamzesLyapa90
+Ivan-salnikov
+PandaRUS59
+zimnij
+RinaSoul
+Yozhikoff
+GDN2001
+FOX2001
+GogoleV91
+Dimas1381
+WiziZardio
+Murzhi
+ARBUZOV89
+Bozjan
+Pavel8337
+DeniVisota
+Borskiy
+Black462
+Hot-Dogs
+vodoprovodchig
+vvitalik590
+TOMERLAN
+Misha3258
+DariaTimofeewa59
+3Simon8
+VitaliiDNEPR
+Vanillla
+NoBrakess
+Siber41
+alexandrov1310
+Phoenix5555
+deka16v
+N111ck
+Nash78
+YumaYoshimure
+iDmster
+xDee-88
+MrGray163
+alexeystarygin81
+Fanat61
+JokerSasha
+43Andrey043
+DDorofeev
+Garik-mpei
+AHDREY
+AkmNkv
+Drejo
+somus01
+ivan27
+YstassAlex
+VlAudi
+ModesTSmith
+polfedand
+Ryzex
+Kry1ov
+Aleksandr027036
+ALI-GAMZAEV
+viktor-d21
+Sergeech89
+MUHI
+PhantomZeroOne
+Xpyct1990
+maverick13dk
+SeRSaNiCH
+rainset
+BrownDoberman
+Spnkl
+Korgemela
+Max300088
+Tobyshka
+SeniaTrF
+Imran21
+RussianOrthodox
+Artemka151
+VitaliyPro52
+GlavniiEnergetik
+Mixail14135
+S-Baskoni59
+Vanya59rus
+Maksimgaz21
+MBdriver
+Pavloveartem
+Idemitsu-Perm
+evgenych1covo
+IlyaYar76
+Smena
+Driver7487
+kacharavik
+GOPSik
+Orlovweekly
+leon0608
+eagle-nn` },
+    { name: 'Lada Калина «Гусиная лапка»', url: 'https://www.drive2.ru/r/lada/kalina_wagon/732782169788969140/followers/', data: `Faridusha321
+sawnoga22
+SergoS152
+COBRA-09
+Marinaaauto
+Schum777
+99Parts / 99Деталей
+MAXimum4u
+Novs
+Lttvjy
+Dimon585
+klindi
+131026
+DuHastV94eslavy4
+oOMarkOo
+CODE10
+VLadosra
+Romans007
+zlatovlaska26
+Dmitry163TMF
+vladimir120784
+Mars-01
+V555AO
+Ssblinov26
+DENWER-BR
+Gordon177
+Diablo8888
+SteaveStifler
+SerSu1
+GrantaVibe
+TRD777
+Egorzhur174
+Sashamehanic
+promodani
+Konstantinblch
+alexanderrr
+kalina-king
+V904
+Venokurof
+DeXXovich
+Sergei77610
+Andru102
+SimpleRaccon
+ShellAlex
+Serzh8973
+velikiystas
+VitallyP
+Dmitriymatray
+alexis783
+Nikita0989
+Amazing-Nice00
+majloy702
+yuri999
+Eagle7272
+style26rus
+Choreographer
+TanyaAndreii164
+DeMoN555668
+Sturm-D
+KMS20
+AlexeyShishkin4
+Pro100kach164
+Gentleman164
+824S
+M11V22N
+antoha556
+glotovsanya
+Vitasha626
+U99
+alekseidzrr
+BlackFinikk
+Iurii117
+cerega1977
+Hornet
+Fobos22
+NikaLubimova
+nazarovoz
+Yurok03
+vladimirr46
+OlegVi22
+MRS-09
+GiMnazist
+svd715
+Nikollla
+IldeFrance
+CoyoteBrown
+Shustriy195
+Vitia761
+Nicko89
+8clop
+Mikhail73577
+nikolay-konon
+permvelikay
+capral80
+BOBAH86
+SeverSL
+Pavel69rus69
+GOROD-156
+26Vov4ik26
+Quopa
+Focus3HatchBack
+Al2Ex2Ei
+gandgi
+Machoman1
+Mazdavod775
+Dark-Cat
+VlAudi
+Diman-sp
+Slayer2204
+Elysion-Samurai
+zakamsk59
+ewg866
+SemikR
+MisterX72
+Ajaks2012
+Karlyich
+Ramazan8787
+VeronichkaKaluga
+YumaYoshimure
+Alexey79879
+Smith71
+samuraj8
+ArturBlackCheR
+Douglas-krsk
+Novichok190
+Leonid-IX35
+RoAlexSer
+alkill
+Vitasik1983
+123VHC
+489041
+k1501980
+VAGwSB
+celerons1
+Carrara-CC
+dimaforza
+Pacan-Petrovich
+AsconaLEGEND
+Solomatin33rus
+stopuch
+Spectr505
+ZR600
+Rinat1337
+Madmrook
+GogoleV91
+ASH135
+Louis450
+Wetalij
+Romansan21
+Aspirin163
+AMGodes
+hvv1977
+F-2233
+Vimannd
+Byldakoff
+morris2k
+ASTRAHAN30ru
+AeroVlad152
+VDVanyushin
+Iva202
+Kamazotazovod
+Imran21
+S-Baskoni59
+SeRSaNiCH
+KaYIAkeR
+Dinosaur34
+OffScope
+Auduxa80
+mad-drive8
+Majer5
+megadeth78
+poltur
+lexa-bear
+Andreevich152
+UZL-71
+vovik444
+v3110
+sektorgazahoi
+LadaKursk46
+A770AA77
+PathfinderT
+PandaAsp
+ARAMCross
+Scorp164
+SEREGA159Perm
+ArtWayder
+PandaRUS59
+Vanya59rus
+Nickolay2706
+Glucky73` }
+  ]
+};
+$('#demo').onclick = () => {
+  $('#profile').value = 'https://www.drive2.ru/users/airumov/';
+  $('#tFollowing').value = DEMO.following;
+  $('#tFollowers').value = DEMO.followers;
+  state.cars = DEMO.cars.map(c => ({ name: c.name, url: c.url, data: c.data }));
+  renderCars(); updateCounts(); save(); compute();
+};
+
+/* Кнопка расчёта */
+const cb = document.createElement('button');
+cb.className = 'warn'; cb.textContent = 'Проверить взаимность'; cb.id = 'computeBtn';
+cb.onclick = compute;
+$('#demo').parentNode.insertBefore(cb, $('#demo'));
+
+/* ============ PWA ============ */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+load();
+</script>
+</body>
+</html>
