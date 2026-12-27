@@ -90,11 +90,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 .bmrow .bm{margin:0}
 .bmrow button{margin:0}
 .note{background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);border-left:3px solid var(--accent2);border-radius:var(--r-md);padding:10px 12px;font-size:13px;color:var(--muted);margin:12px 0 0}
-.spinner{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:d2spin .9s linear infinite;margin:6px auto 2px}
-@keyframes d2spin{to{transform:rotate(360deg)}}
 @keyframes fadeSlideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
-#waitCard{text-align:left}
-#waitCard a{color:#7cb8ff}
 .support{padding:14px 16px}
 .support-btn{display:inline-block;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:var(--r-btn);padding:9px 16px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600;transition:all .2s var(--ease)}
 .support-btn:hover{border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.08);transform:translateY(-1px)}
@@ -105,7 +101,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 .steps a{color:#7cb8ff}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(28,33,48,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
-.count,.d2pct,#waitTimer,#waitStatus,.deepnote{font-variant-numeric:tabular-nums}
+.count,.d2pct,.deepnote{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
 </style>
 <!-- Yandex.Metrika counter -->
@@ -145,34 +141,25 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
       <ol class="steps">
         <li><span class="stepnum">1</span><span>Один раз: перетащи кнопку ниже в панель закладок (или правый клик по ней → «Добавить в закладки»). Код закладки построен под адрес этого приложения.</span></li>
         <li><span class="stepnum">2</span><span>Открой страницу <b>своего</b> профиля: <a href="https://drive2.ru" target="_blank" rel="noopener">drive2.ru</a>/users/ТВОЙ_НИК/</span></li>
-        <li><span class="stepnum">3</span><span>Нажми на закладку на странице своего профиля — выбери обычный или глубокий режим в появившемся бейдже, и откроется вкладка с отчётом.</span></li>
+        <li><span class="stepnum">3</span><span>Нажми на закладку на странице своего профиля — в бейдже выбери обычный или глубокий режим. Прогресс виден прямо в бейдже; в конце появится кнопка «📊 Открыть готовый отчёт» — отчёт откроется с данными внутри ссылки.</span></li>
       </ol>
       <div class="bmrow">
         <a id="bm" class="bm" href="#">🔖 Drive2: собрать списки</a>
         <button class="ghost" id="bmCopy">Скопировать код закладки</button>
       </div>
       <details style="margin-top:10px"><summary class="small">Показать код закладки</summary><pre id="bmCode"></pre></details>
-      <div class="note">Если вкладку заблокирует браузер — в бейдже на Drive2 будут кнопки «📊 Открыть готовый отчёт» и «Скачать JSON». Данные остаются только в этом приложении.</div>
+      <div class="note">В конце сбора в бейдже появится большая кнопка «📊 Открыть готовый отчёт» — данные уже внутри ссылки, отчёт откроется даже если вкладку заблокировал браузер. Рядом есть «Скачать JSON». Данные остаются только в этом приложении.</div>
     </div>
     <div id="phonePane" hidden>
       <ol class="steps">
         <li><span class="stepnum">1</span><span>Нажми кнопку ниже — код закладки попадёт в буфер обмена.</span></li>
         <li><span class="stepnum">2</span><span>Создай в браузере любую закладку (например, на drive2.ru), назови её коротко — <b>d2</b> — и замени её адрес на скопированный код.</span></li>
-        <li><span class="stepnum">3</span><span>На странице своего профиля Drive2 начни вводить <b>d2</b> в адресную строку и выбери закладку из подсказок — в бейдже выбери режим, и вкладка с отчётом откроется сама.</span></li>
+        <li><span class="stepnum">3</span><span>На странице своего профиля Drive2 начни вводить <b>d2</b> в адресную строку и выбери закладку из подсказок — в бейдже выбери режим; в конце нажми большую кнопку «📊 Открыть готовый отчёт».</span></li>
       </ol>
       <p style="margin:14px 0 0"><button id="bmCopyPhone">📋 Скопировать код закладки</button></p>
       <div class="note">Нюанс: в Chrome на Android запуск JS-закладок из адресной строки может блокироваться браузером. Лучше использовать Яндекс.Браузер, Firefox, Safari или ПК.</div>
     </div>
   </details>
-</section>
-
-<section class="card hidden" id="waitCard">
-  <div class="spinner"></div>
-  <p style="margin:10px 0 2px"><b id="waitStatus">Идёт сбор списков…</b></p>
-  <p class="small" style="margin:0 0 6px" id="waitTimer">Прошло: 0 сек</p>
-  <p class="small" style="margin:0">Не закрывайте эту вкладку — отчёт появится здесь автоматически после завершения.</p>
-  <div class="note" id="waitTip">💡 Совет: нажми на крестик внутри любого чипа, чтобы отметить тех, от кого уже отписался — отметки сохранятся даже после перезагрузки страницы.</div>
-  <p class="small" style="margin:10px 0 0"><a href="#" id="waitExit">Открыть форму вручную</a></p>
 </section>
 
 <div class="hidden" id="diffBox"></div>
@@ -234,18 +221,28 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-/* Ранняя регистрация: приём данных работает до любых тяжёлых операций, ничего не пропускается */
-window.addEventListener('message', e => {
-  const p = e.data && e.data.type === 'D2_MUTUALS_DATA' ? e.data.payload : null;
-  if (!p || typeof p !== 'object' || (!p.following && !p.carFollowing && !p.cars)) return;
-  try { if (e.source) e.source.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
+/* LZ-сжатие для передачи данных через URL-хэш (#d=...) — lz-string 1.5.0 */
+var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){return null==o?i.decompress(o):function(){for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))}()},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}();
+/* ============ ПРИЁМ ДАННЫХ ИЗ URL-ХЭША (#d=...) — разбор в начале, применение после инициализации ============ */
+let hashPayload = null;
+(function () {
+  const h = location.hash;
+  if (h.indexOf('#d=') !== 0) return;
+  const raw = h.slice(3);
+  let obj = null, errTxt = null;
   try {
-    hideWaiting(true);
-    applyData(ingestNew(p));
-    toast('Данные получены из закладки — отчёт построен');
-  } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
-});
-if (window.opener) { try { window.opener.postMessage({ type: 'D2_PWA_READY' }, '*'); } catch (e) {} }
+    const kind = raw.charAt(0), body = raw.slice(1);
+    const json = kind === 'z' ? LZString.decompressFromEncodedURIComponent(body) : decodeURIComponent(escape(atob(body)));
+    obj = JSON.parse(json);
+  } catch (e) { errTxt = e; }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  if (obj && typeof obj === 'object' && (obj.following || obj.carFollowing || obj.cars)) {
+    hashPayload = obj;
+  } else if (raw) {
+    console.error(errTxt || 'пустой payload');
+    alert('Не удалось прочитать данные из ссылки. Скачай JSON в бейдже на Drive2 и загрузи файл в разделе «Запасной вариант».');
+  }
+})();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastTimer = 0;
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4000); }
@@ -255,6 +252,8 @@ const COLLECTOR_BODY = `(async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
   window.__d2MutualsRunning = true;
   const APP_URL = '__APP_URL__';
+  /* LZ-сжатие для передачи данных через URL-хэш (#d=...) — lz-string 1.5.0 */
+  var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){return null==o?i.decompress(o):function(){for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))}()},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}();
   const origTitle = document.title;
   const badge = document.createElement('div');
   badge.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483000;background:#171a21;color:#e8ecf3;border:1px solid #262b35;border-radius:10px;padding:10px 14px;font:13px/1.4 monospace;max-width:340px;box-shadow:0 4px 16px rgba(0,0,0,.5);white-space:pre-wrap';
@@ -269,30 +268,15 @@ const COLLECTOR_BODY = `(async () => {
   const fr = document.createElement('iframe');
   fr.style.cssText = 'position:fixed;left:-9999px;top:0;width:1024px;height:768px;opacity:0;pointer-events:none;border:0';
   document.body.appendChild(fr);
-  let pwaReady = false, dataReceived = false, released = false;
-  const onMsg = e => { if (!e.data) return; if (e.data.type === 'D2_PWA_READY') pwaReady = true; if (e.data.type === 'D2_DATA_RECEIVED') dataReceived = true; };
-  window.addEventListener('message', onMsg);
+  let released = false;
   const handleBeforeUnload = e => { e.preventDefault(); e.returnValue = 'Сбор данных ещё не завершён — точно закрыть вкладку?'; };
   const release = () => {
     if (released) return;
     released = true;
     window.removeEventListener('beforeunload', handleBeforeUnload);
-    window.removeEventListener('message', onMsg);
     window.__d2MutualsRunning = false;
   };
-  let win = null;
-  const handshake = w => {
-    if (!w) { fallbackOpen(); return; }
-    win = w;
-    const onReady = e => { try { if (e && e.data && e.data.type === 'D2_PWA_READY') sendToWin(); } catch (err) {} };
-    window.addEventListener('message', onReady);
-    const t0 = Date.now();
-    const iv = setInterval(() => {
-      if (dataReceived) { clearInterval(iv); window.removeEventListener('message', onReady); finishOk(); return; }
-      if (Date.now() - t0 > 20000) { clearInterval(iv); window.removeEventListener('message', onReady); if (dataReceived) { finishOk(); return; } fallbackOpen(); return; }
-      sendToWin();
-    }, 250);
-  };
+
   try {
     const nick = (location.pathname.match(/^\\/users\\/([^\\/?#]+)/) || [])[1];
     if (!nick) throw new Error('Открой страницу СВОЕГО профиля: drive2.ru/users/НИК/');
@@ -333,12 +317,9 @@ const COLLECTOR_BODY = `(async () => {
     window.addEventListener('beforeunload', handleBeforeUnload);
     if (DEEP_MODE) {
       phaseTag = '[Этап 1/2: Сбор списков]';
-      say('🔍 Глубокий анализ. Собираю списки — вкладку с отчётом открою после завершения, чтобы она не засыпала.');
+      say('🔍 Глубокий анализ. Собираю списки — прямую ссылку на отчёт дам в конце.');
     } else {
-      say('⚡ Обычный сбор. Открываю вкладку с приложением...');
-      win = window.open(APP_URL, '_blank');
-      try { window.focus(); } catch (e) {}
-      if (!win) say('Браузер заблокировал новую вкладку — кнопка «📊 Открыть готовый отчёт» появится после сбора.');
+      say('⚡ Обычный сбор запущен — прогресс показываю здесь. Прямую ссылку на отчёт дам в конце.');
     }
     const parseHtmlDoc = (html, mode) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -626,93 +607,65 @@ const COLLECTOR_BODY = `(async () => {
       result.remainingDeepCount = Math.max(0, order.length - checked);
       result.deepStopReason = limitReached ? 'limit' : (stopFlag ? 'stop' : 'done');
     }
-    const sendToWin = () => {
-      try {
-        if (win && !win.closed) {
-          try { win.name = 'D2_MUTUALS_PAYLOAD:' + JSON.stringify(result); } catch (e) {}
-          win.postMessage({ type: 'D2_MUTUALS_DATA', payload: result }, '*');
-          return true;
-        }
-      } catch (e) {}
-      return false;
-    };
     const finishOk = () => {
       release();
       try { sessionStorage.removeItem(PROGRESS_KEY); } catch (e) {}
-      say('Готово! Отчёт открыт во вкладке приложения. Эту вкладку можно закрыть.');
       document.title = '✅ Сбор завершён';
-      setTimeout(() => { badge.remove(); fr.remove(); document.title = origTitle; }, 6000);
     };
-    const fallbackOpen = () => {
-      say('Не удалось передать данные автоматически.');
-      const hint = document.createElement('div');
-      hint.textContent = 'Нажми кнопку ниже, чтобы открыть вкладку с готовым отчётом, либо скачай JSON-файл.';
-      badgeBtns.appendChild(hint);
-      const bo = document.createElement('button');
-      bo.textContent = '📊 Открыть готовый отчёт';
-      bo.style.cssText = 'margin-top:10px;font:14px system-ui;padding:10px 18px;display:block;background:#4da3ff;color:#08243f;border:0;border-radius:8px;font-weight:700;cursor:pointer';
-      bo.onclick = () => {
-        const w2 = window.open(APP_URL, '_blank');
-        if (w2) handshake(w2);
-        else say('Вкладку снова заблокировал браузер — разреши всплывающие окна для drive2.ru.');
-      };
-      const bs = document.createElement('button');
-      bs.textContent = 'Скачать JSON';
-      bs.style.cssText = 'margin-top:10px;font:13px monospace;padding:6px 14px;display:block';
-      bs.onclick = () => {
-        const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'drive2-' + nick + '.json';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        finishOk();
-      };
-      const bx = document.createElement('button');
-      bx.textContent = 'Закрыть';
-      bx.style.cssText = 'margin-top:10px;font:13px monospace;padding:6px 14px;display:block';
-      bx.onclick = () => { release(); badge.remove(); fr.remove(); document.title = origTitle; };
-      badgeBtns.appendChild(bo); badgeBtns.appendChild(bs); badgeBtns.appendChild(bx);
+    const encodePayload = obj => {
+      const json = JSON.stringify(obj);
+      let out = '';
+      try { out = LZString.compressToEncodedURIComponent(json); } catch (e) { out = ''; }
+      return out ? 'z' + out : 'b' + btoa(unescape(encodeURIComponent(json)));
     };
+
     const showOpenButtons = msg => {
       say(msg);
-      const bo = document.createElement('button');
-      bo.textContent = '📊 Открыть готовый отчёт';
-      bo.style.cssText = 'margin-top:10px;font:15px system-ui;padding:12px 20px;display:block;width:100%;background:#4da3ff;color:#08243f;border:0;border-radius:10px;font-weight:700;cursor:pointer';
-      bo.onclick = () => {
-        const w2 = window.open(APP_URL, '_blank');
-        if (!w2) { say('Вкладку заблокировал браузер — разреши всплывающие окна для drive2.ru или скачай JSON.'); return; }
-        try { w2.name = 'D2_MUTUALS_PAYLOAD:' + JSON.stringify(result); } catch (e) {}
-        handshake(w2);
-      };
+      const enc = encodePayload(result);
+      if (enc) {
+        const reportUrl = APP_URL + '#d=' + enc;
+        let opened = false;
+        try { opened = !!window.open(reportUrl, '_blank'); } catch (e) { opened = false; }
+        const hint = document.createElement('div');
+        hint.textContent = opened
+          ? 'Вкладка с отчётом открывается. Если она не появилась — нажми кнопку ниже: она откроет отчёт напрямую, данные уже внутри ссылки.'
+          : 'Браузер заблокировал автооткрытие вкладки — нажми кнопку ниже, отчёт откроется напрямую, данные уже внутри ссылки.';
+        hint.style.cssText = 'font:12px system-ui;color:#8b93a3;margin-top:8px';
+        badgeBtns.appendChild(hint);
+        const bo = document.createElement('a');
+        bo.href = reportUrl; bo.target = '_blank'; bo.rel = 'noopener';
+        bo.textContent = '📊 Открыть готовый отчёт';
+        bo.style.cssText = 'margin-top:10px;font:15px system-ui;padding:12px 20px;display:block;width:100%;text-align:center;background:#f59e0b;color:#241a04;border:0;border-radius:10px;font-weight:700;cursor:pointer;text-decoration:none';
+        badgeBtns.appendChild(bo);
+      } else {
+        const hint = document.createElement('div');
+        hint.textContent = 'Сбор завершён, но данные слишком велики для прямой ссылки. Скачай JSON ниже и загрузи файл на вкладке отчёта (раздел «Запасной вариант»).';
+        hint.style.cssText = 'font:12px system-ui;color:#f5a623;margin-top:8px';
+        badgeBtns.appendChild(hint);
+      }
       const bs = document.createElement('button');
       bs.textContent = 'Скачать JSON';
       bs.style.cssText = 'margin-top:8px;font:13px monospace;padding:6px 14px;display:block;width:100%';
       bs.onclick = () => {
-        const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(result)], { type: 'application/json' }));
         a.download = 'drive2-' + nick + '.json';
         document.body.appendChild(a);
         a.click();
         a.remove();
-        finishOk();
       };
-      badgeBtns.appendChild(bo); badgeBtns.appendChild(bs);
+      badgeBtns.appendChild(bs);
     };
     phaseTag = '';
-    if (DEEP_MODE) {
-      release();
-      if (result.deepStopReason === 'limit') showOpenButtons('✅ Проверено ' + (result.deepNewChecked || 0) + ' новых машин (лимит прохода 150). Открывай отчёт — при следующем запуске продолжится с места остановки.');
-      else if (result.deepStopReason === 'stop') showOpenButtons('⏹ Остановлено — отчёт по собранному. Остальное допроверится при следующем запуске (кэш 14 дней).');
-      else showOpenButtons('✅ Глубокий анализ завершён. Открывай отчёт.');
-    } else if (win) {
-      say('Сбор завершён — передаю данные в отчёт...');
-      handshake(win);
-    } else {
-      fallbackOpen();
-    }
+    finishOk();
+    const finalMsg = DEEP_MODE
+      ? (result.deepStopReason === 'limit'
+          ? '✅ Проверено ' + (result.deepNewChecked || 0) + ' новых машин (лимит прохода 150). Готовлю прямую ссылку на отчёт...'
+          : result.deepStopReason === 'stop'
+            ? '⏹ Остановлено — готовлю прямую ссылку на отчёт по собранному. Остальное допроверится при следующем запуске (кэш 14 дней).'
+            : '✅ Глубокий анализ завершён. Готовлю прямую ссылку на отчёт...')
+      : '✅ Сбор завершён. Готовлю прямую ссылку на отчёт...';
+    showOpenButtons(finalMsg);
   } catch (e) {
     say('Ошибка: ' + (e && e.message ? e.message : e));
     document.title = '❌ Ошибка сбора';
@@ -727,7 +680,7 @@ const COLLECTOR_BODY = `(async () => {
     badgeBtns.appendChild(b);
   }
 })()`;
-const COLLECTOR = COLLECTOR_BODY.replace('__APP_URL__', (window.location.origin + window.location.pathname + '#waiting').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+const COLLECTOR = COLLECTOR_BODY.replace('__APP_URL__', (window.location.origin + window.location.pathname).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
 $('#bm').href = 'javascript:' + encodeURIComponent(COLLECTOR);
 $('#bmCode').textContent = 'javascript:' + encodeURIComponent(COLLECTOR);
 function trackGoal(goalName) {
@@ -920,7 +873,6 @@ function normalizeImport(data) {
   };
 }
 function applyData(d) {
-  hardResetWaiting();
   $('#profile').value = d.profile ? (d.profile.startsWith('http') ? d.profile : 'https://www.drive2.ru/users/' + d.profile + '/') : '';
   $('#tFollowing').value = d.following || '';
   $('#tFollowers').value = d.followers || '';
@@ -935,7 +887,6 @@ async function handleFile(file) {
   try { data = JSON.parse(await file.text()); } catch (e) { toast('Это не JSON-файл'); return; }
   if (!data.following && !data.carFollowing && !data.cars) { toast('В файле нет списков подписок'); return; }
   try {
-    hideWaiting(true);
     applyData(ingestNew(data));
     toast('Данные загружены: ' + file.name);
   } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
@@ -1252,85 +1203,6 @@ function renderDiff(d, prev) {
   };
 }
 
-/* ============ ПРИЁМ ДАННЫХ ИЗ ЗАКЛАДКИ (postMessage) ============ */
-/* Слушатель и D2_PWA_READY зарегистрированы в самом начале скрипта; здесь — только window.name */
-try {
-  if (window.name && window.name.indexOf('D2_MUTUALS_PAYLOAD:') === 0) {
-    const raw = window.name.slice('D2_MUTUALS_PAYLOAD:'.length);
-    window.name = '';
-    const p = JSON.parse(raw);
-    if (p && typeof p === 'object' && (p.following || p.carFollowing || p.cars)) {
-      try { if (window.opener) window.opener.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
-      try {
-        hideWaiting(true);
-        applyData(ingestNew(p));
-        toast('Данные получены из закладки — отчёт построен');
-      } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
-    }
-  }
-} catch (e) { console.error(e); alert('Ошибка построения отчёта: ' + (e && e.message ? e.message : e)); }
-/* (postMessage-слушатель перенесён в начало скрипта) */
-
-/* ============ ЭКРАН ОЖИДАНИЯ (#waiting) ============ */
-const WAIT_STATUS = ['Идёт сбор списков…', 'Листаем страницы подписок…', 'Проверяем читателей в гараже…', 'Сверяем взаимность…', 'Ещё немного, уже почти всё…', 'Осталось совсем чуть-чуть…', 'Финальная проверка данных…'];
-const WAIT_TIPS = [
-  '💡 Совет: нажми на крестик внутри любого чипа, чтобы отметить тех, от кого уже отписался — отметки сохранятся даже после перезагрузки страницы.',
-  '💡 Совет: при повторной проверке приложение само покажет, кто отписался или подписался с прошлого раза.',
-  '💡 Совет: используй фильтры по машинам вверху отчёта, чтобы посмотреть взаимность по каждому авто в гараже отдельно.',
-  '💡 Совет: всё работает локально в твоём браузере — логины, пароли и списки никуда не отправляются.'
-];
-let waitTimers = [];
-function stopWaiting() { waitTimers.forEach(clearInterval); waitTimers = []; }
-function startWaiting() {
-  stopWaiting();
-  const st = $('#waitStatus'), tm = $('#waitTimer'), tip = $('#waitTip');
-  if (!st) return;
-  let si = 0, ti = 0, sec = 0;
-  st.textContent = WAIT_STATUS[0];
-  if (tm) tm.textContent = 'Прошло: 0 сек';
-  if (tip) tip.textContent = WAIT_TIPS[0];
-  waitTimers.push(setInterval(() => { si = (si + 1) % WAIT_STATUS.length; st.textContent = WAIT_STATUS[si]; }, 3500));
-  if (tm) waitTimers.push(setInterval(() => { sec++; tm.textContent = 'Прошло: ' + sec + ' сек'; }, 1000));
-  if (tip) waitTimers.push(setInterval(() => { ti = (ti + 1) % WAIT_TIPS.length; tip.textContent = WAIT_TIPS[ti]; }, 6500));
-}
-function enterWaiting() {
-  const wc = $('#waitCard');
-  if (wc) { wc.hidden = false; wc.classList.remove('hidden'); wc.style.display = ''; }
-  const cs = $('#collectCard');
-  if (cs) cs.closest('.card').classList.add('hidden');
-  const fb = $('#fallback');
-  if (fb) fb.classList.add('hidden');
-  startWaiting();
-}
-function hardResetWaiting() {
-  stopWaiting();
-  const wc = $('#waitCard');
-  if (wc) { wc.hidden = true; wc.classList.add('hidden'); wc.style.display = 'none'; }
-  const cs = $('#collectCard');
-  if (cs) cs.closest('.card').classList.remove('hidden');
-  const fb = $('#fallback');
-  if (fb) fb.classList.remove('hidden');
-  const sp = $('#supportCard');
-  if (sp) sp.classList.remove('hidden');
-  try { if (location.hash.indexOf('waiting') >= 0) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-}
-function hideWaiting(clearHash) {
-  const wc = $('#waitCard');
-  if (!wc) return;
-  stopWaiting();
-  wc.hidden = true; wc.classList.add('hidden'); wc.style.display = 'none';
-  const cs = $('#collectCard');
-  if (cs) cs.closest('.card').classList.remove('hidden');
-  const fb = $('#fallback');
-  if (fb) fb.classList.remove('hidden');
-  const sp = $('#supportCard');
-  if (sp) sp.classList.remove('hidden');
-  try { if (clearHash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-}
-if (location.hash.slice(1).indexOf('waiting') >= 0) enterWaiting();
-const waitExit = $('#waitExit');
-if (waitExit) waitExit.onclick = e => { e.preventDefault(); hideWaiting(true); };
-
 /* ============ ПОИСК, ОТМЕТКИ, ТАБЫ МАШИН (обработчики) ============ */
 document.addEventListener('click', e => {
   if (e.target.getAttribute && e.target.getAttribute('data-clearmarks')) { e.preventDefault(); marksCache = new Set(); saveMarks(); if (lastReport) renderReport(lastReport); toast('Отметки сброшены'); return; }
@@ -1354,6 +1226,14 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 load();
+if (hashPayload) {
+  const hp = hashPayload;
+  hashPayload = null;
+  try {
+    applyData(ingestNew(hp));
+    toast('Данные получены из ссылки — отчёт построен');
+  } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
+}
 </script>
 </body>
 </html>
