@@ -437,7 +437,7 @@ const COLLECTOR_BODY = `(async () => {
       });
       snapshot();
     }
-    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: carsDone };
+    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: carsDone, deepMode: !!DEEP_MODE, deepCacheHits: 0 };
     for (const c of carLinks.slice(carsDone.length)) {
       await wait(600);
       try {
@@ -480,7 +480,7 @@ const COLLECTOR_BODY = `(async () => {
       };
       const keyOfUrl = u => String(u || '').toLowerCase().replace(/\\/+$/, '');
       const NEW_LIMIT = 150;
-      let newCount = 0, limitReached = false;
+      let newCount = 0, limitReached = false, cacheHits = 0;
       result.remainingDeepCount = 0;
       result.deepNewChecked = 0;
       const mutualSet = new Set();
@@ -530,6 +530,7 @@ const COLLECTOR_BODY = `(async () => {
         if (rec.cars[carUrl] === undefined) {
           let cd = deepCache[carUrl];
           const fresh = cd && Date.now() - (cd.checkedAt || 0) <= DEEP_TTL;
+          if (fresh) cacheHits++;
           if (!fresh) {
             try {
               const html = await deepFetch('https://www.drive2.ru' + carUrl);
@@ -537,7 +538,8 @@ const COLLECTOR_BODY = `(async () => {
               const txt = doc.body ? doc.body.textContent : '';
               const former = /(бывшая\\s*машина|машина\\s*продана)/i.test(txt);
               const bj = txt.match(/Бортжурнал\\s*(\\d+)/);
-              const postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || null);
+              const bjSeen = txt.indexOf('Бортжурнал') >= 0;
+              const postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || (bjSeen ? 0 : null));
               let monthsAgo = null;
               try {
                 const times = Array.from(doc.querySelectorAll('time[datetime]')).map(t => new Date(t.getAttribute('datetime')).getTime()).filter(x => !isNaN(x) && x <= Date.now());
@@ -550,6 +552,7 @@ const COLLECTOR_BODY = `(async () => {
                 const abs = seg.match(/\\d{1,2}\\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\\s+\\d{4})?/);
                 monthsAgo = relToMonths(rel ? rel[1] : (abs ? abs[0] : ''));
               }
+              console.log('[D2 Deep]', carUrl, { isFormer: former, postsCount: postsCount, monthsAgo: monthsAgo });
               cd = { checkedAt: Date.now(), isFormer: former, postsCount: postsCount, monthsAgo: monthsAgo };
               deepCache[carUrl] = cd;
               saveDeep();
@@ -571,20 +574,23 @@ const COLLECTOR_BODY = `(async () => {
               const doc2 = new DOMParser().parseFromString(html2, 'text/html');
               const txt2 = doc2.body ? doc2.body.innerText : '';
               const vm = txt2.match(/(?:Был|Была) на сайте\\s+([^.,\\n]{1,40})/i);
-              od = { checkedAt: Date.now(), visitMonthsAgo: /онлайн/i.test(txt2) ? 0 : (vm ? relToMonths(vm[1]) : null) };
+              const od2 = { checkedAt: Date.now(), visitMonthsAgo: /онлайн/i.test(txt2) ? 0 : (vm ? relToMonths(vm[1]) : null) };
+              console.log('[D2 Deep]', ownKey, od2);
+              od = od2;
               deepCache['u:' + ownKey] = od;
               saveDeep();
             } catch (e) {
               if (stopFlag) break;
               od = null;
             }
-          }
+          } else { cacheHits++; }
           if (od) { rec.visitMonthsAgo = od.visitMonthsAgo; rec.checkedAt = Math.max(rec.checkedAt, od.checkedAt || 0); }
         }
         checked++;
       }
       stopBtn.remove();
       result.deepNewChecked = newCount;
+      result.deepCacheHits = cacheHits;
       result.remainingDeepCount = Math.max(0, order.length - checked);
       result.deepStopReason = limitReached ? 'limit' : (stopFlag ? 'stop' : 'done');
     }
@@ -609,7 +615,7 @@ const COLLECTOR_BODY = `(async () => {
         try { opened = !!window.open(reportUrl, '_blank'); } catch (e) { opened = false; }
         const hint = document.createElement('div');
         hint.textContent = opened
-          ? 'Вкладка с отчётом открывается. Если она не появилась — нажми кнопку ниже: она откроет отчёт напрямую, данные уже внутри ссылки.'
+          ? 'Вкладка с отчётом открывается. Если там не отчёт (главная/пустая страница — устарел кэш приложения) — закрой её и нажми кнопку ниже: она откроет отчёт напрямую, данные уже внутри ссылки.'
           : 'Браузер заблокировал автооткрытие вкладки — нажми кнопку ниже, отчёт откроется напрямую, данные уже внутри ссылки.';
         hint.style.cssText = 'font:12px system-ui;color:#8b93a3;margin-top:8px';
         badgeBtns.appendChild(hint);
@@ -860,7 +866,7 @@ function applyData(d) {
   $('#tCarFollowing').value = d.carFollowing || '';
   state.cars = d.cars || [];
   if (d.deep && Object.keys(d.deep).length) state.deep = Object.assign({}, state.deep || {}, d.deep);
-  state.deepMeta = { remainingDeepCount: d.remainingDeepCount || 0, deepNewChecked: d.deepNewChecked || 0 };
+  state.deepMeta = { remainingDeepCount: d.remainingDeepCount || 0, deepNewChecked: d.deepNewChecked || 0, deepMode: !!d.deepMode, deepCacheHits: d.deepCacheHits || 0 };
   renderCars(); updateCounts(); save(); compute();
 }
 async function handleFile(file) {
@@ -952,7 +958,7 @@ function compute() {
   revCarInfo.forEach(x => { x.d = deep[normKey(x.h || x.k)] || null; });
   revProf.forEach(x => { x.d = deep[normKey(x.h || keyOf(x))] || null; });
   const deepChecked = Object.keys(deep).reduce((s, ok) => s + Object.keys(deep[ok].cars || {}).length, 0);
-  renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf, deepChecked, remainingDeepCount: (state.deepMeta || {}).remainingDeepCount || 0, deepNewChecked: (state.deepMeta || {}).deepNewChecked || 0 });
+  renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf, deepChecked, deepMode: !!(state.deepMeta || {}).deepMode, deepCacheHits: (state.deepMeta || {}).deepCacheHits || 0, remainingDeepCount: (state.deepMeta || {}).remainingDeepCount || 0, deepNewChecked: (state.deepMeta || {}).deepNewChecked || 0 });
   trackGoal('report_loaded');
 }
 /* ============ ОТМЕТКИ, ПОИСК, ФИЛЬТРЫ ============ */
@@ -964,22 +970,23 @@ function saveMarks() { try { localStorage.setItem(MARKS_KEY, JSON.stringify([...
 let lastReport = null, searchFilter = '', carFilter = null, reportShownOnce = false;
 const openSecs = {}, expandedSecs = {};
 const FTAGS = [
-  { id: 'nomut', label: 'Нет взаимности' },
   { id: 'former', label: 'Бывшие авто' },
   { id: 'lowposts', label: 'Пустой БЖ (≤ 2 записей)' },
   { id: 'oldpost', label: 'Нет постов > 6 мес.' },
   { id: 'inactive', label: 'Не заходил > 6 мес.' }
 ];
 const activeTags = {};
-function hasDeepData() { const d = state.deep || {}; return Object.keys(d).length > 0; }
-function renderFilterTags() {
+let lastTagCounts = null;
+function renderFilterTags(counts) {
   const host = $('#filterTags');
   if (!host) return;
-  if (!hasDeepData()) { host.classList.add('hidden'); host.innerHTML = ''; return; }
+  if (counts) lastTagCounts = counts;
+  const deepActive = (state.deepMeta || {}).deepMode || Object.keys(state.deep || {}).length > 0 || !!(lastTagCounts && (lastTagCounts.former || lastTagCounts.lowposts || lastTagCounts.oldpost || lastTagCounts.inactive));
+  if (!deepActive) { host.classList.add('hidden'); host.innerHTML = ''; return; }
   const allOn = FTAGS.every(t => !activeTags[t.id]);
   host.classList.remove('hidden');
   host.innerHTML = '<button class="ctab' + (allOn ? ' on' : '') + '" data-ftag="all">Все</button>' +
-    FTAGS.map(t => '<button class="ctab' + (activeTags[t.id] ? ' on' : '') + '" data-ftag="' + t.id + '">' + esc(t.label) + '</button>').join('');
+    FTAGS.map(t => '<button class="ctab' + (activeTags[t.id] ? ' on' : '') + '" data-ftag="' + t.id + '">' + esc(t.label) + ' (' + ((lastTagCounts && lastTagCounts[t.id]) || 0) + ')</button>').join('');
 }
 function ruYears(n) { const d = n % 10, h = n % 100; if (d === 1 && h !== 11) return 'год'; if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return 'года'; return 'лет'; }
 function fmtMonths(m) {
@@ -995,12 +1002,18 @@ function deepBadge(x) {
   const cs = d.cars ? Object.values(d.cars) : [];
   const parts = [];
   if (cs.some(c => c.isFormer)) parts.push('Бывшая');
-  const low = cs.find(c => c.postsCount != null && c.postsCount <= 2);
-  if (low) parts.push(low.postsCount === 0 ? 'БЖ пуст' : 'БЖ: ' + low.postsCount);
+  const pcs = cs.map(c => c.postsCount).filter(v => v != null);
+  if (pcs.length) {
+    const mn = Math.min.apply(null, pcs);
+    parts.push(mn === 0 ? 'БЖ пуст' : 'БЖ: ' + mn);
+  }
   const ops = cs.filter(c => c.monthsAgo != null).map(c => c.monthsAgo);
-  if (ops.length && Math.max.apply(null, ops) > 6) parts.push('Пост: ' + fmtMonths(Math.max.apply(null, ops)) + ' назад');
-  if (d.visitMonthsAgo != null && d.visitMonthsAgo > 6) parts.push('Был ' + fmtMonths(d.visitMonthsAgo) + ' назад');
-  return parts.length ? ' <span class="deepbadge">' + esc(parts.slice(0, 2).join(' · ')) + '</span>' : '';
+  if (ops.length) {
+    const mx = Math.max.apply(null, ops);
+    parts.push('Пост: ' + (mx < 1 ? 'недавно' : fmtMonths(mx) + ' назад'));
+  }
+  if (d.visitMonthsAgo != null) parts.push('Был ' + (d.visitMonthsAgo < 1 ? 'недавно' : fmtMonths(d.visitMonthsAgo) + ' назад'));
+  return parts.length ? ' <span class="deepbadge">' + esc(parts.slice(0, 3).join(' · ')) + '</span>' : '';
 }
 const prettyCar = s => {
   let t = String(s || '').trim();
@@ -1037,13 +1050,20 @@ function renderReport(r) {
   renderCarTabs();
   const marks = loadMarks();
   r.s1.forEach(x => x.sec = 's1'); r.s2.forEach(x => x.sec = 's2'); r.s3.forEach(x => x.sec = 's3'); r.s4a.forEach(x => x.sec = 's4a'); r.s4b.forEach(x => x.sec = 's4b'); r.s5.forEach(x => x.sec = 's5'); r.revCar.forEach(x => x.sec = 's6a'); r.revProf.forEach(x => x.sec = 's6b');
-  renderFilterTags();
+  const tc = { former: 0, lowposts: 0, oldpost: 0, inactive: 0 };
+  [].concat(r.s1, r.s2, r.s3, r.s4a, r.s4b, r.s5).forEach(x => {
+    const cs = (x.d && x.d.cars) ? Object.values(x.d.cars) : [];
+    if (cs.some(c => c.isFormer)) tc.former++;
+    if (cs.some(c => c.postsCount != null && c.postsCount <= 2)) tc.lowposts++;
+    if (cs.some(c => c.monthsAgo != null && c.monthsAgo > 6)) tc.oldpost++;
+    if (x.d && x.d.visitMonthsAgo != null && x.d.visitMonthsAgo > 6) tc.inactive++;
+  });
+  renderFilterTags(tc);
   const q = (searchFilter || '').trim().toLowerCase();
   const hay = x => ((x.n || '') + ' ' + (x.his || []).map(prettyCar).join(' ') + ' ' + (x.mine || []).map(prettyCar).join(' ')).toLowerCase();
   const matchCar = x => !carFilter || (x.mine || []).indexOf(carFilter) >= 0;
   const anyTag = () => FTAGS.some(t => activeTags[t.id]);
   const deepOk = x => {
-    if (activeTags.nomut && x.sec !== 's2' && x.sec !== 's5' && x.sec !== 's4a' && x.sec !== 's4b') return false;
     const d = x.d || {}, cs = d.cars ? Object.values(d.cars) : [];
     if (activeTags.former && !cs.some(c => c.isFormer)) return false;
     if (activeTags.lowposts && !cs.some(c => c.postsCount != null && c.postsCount <= 2)) return false;
@@ -1071,13 +1091,18 @@ function renderReport(r) {
   }).join('');
   let html = '<h2>Результат</h2>';
   const marksN = marks.size;
-  html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + (r.deepChecked ? ' · Проверено глубоко: ' + r.deepChecked + ' из ' + r.carF.length + ' машин' : '') + (marksN ? ' <button class="diffclose" data-clearmarks="1" style="margin:0 0 0 8px;vertical-align:middle">Сбросить отметки (' + marksN + ')</button>' : '') + '</p>';
+  html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + (marksN ? ' <button class="diffclose" data-clearmarks="1" style="margin:0 0 0 8px;vertical-align:middle">Сбросить отметки (' + marksN + ')</button>' : '') + '</p>';
   const total = r.total || (r.s1.length + r.s2.length + r.s3.length + r.s4a.length + r.s4b.length + r.s5.length);
   const mutual = r.s1.length + r.s3.length + r.s4a.length + r.s4b.length;
   const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
   html += '<div class="d2bar"><i style="width:' + pct + '%"></i></div>';
   html += '<p><b>Взаимность: <span class="d2pct">' + pct + '%</span></b> <span class="small">— взаимных ' + mutual + ' из ' + total + ' (авто ↔ авто: ' + r.s1.length + ' · профиль ↔ профиль: ' + r.s3.length + ' · смешанных: ' + (r.s4a.length + r.s4b.length) + ')</span></p>';
-  if (r.remainingDeepCount > 0) html += '<div class="deepnote">Проверено глубоко: ' + (r.deepChecked || 0) + ' из ' + r.carF.length + ' машин. Непроверенных осталось: ' + r.remainingDeepCount + ' — запустите глубокий анализ повторно позже, скрипт продолжит с места остановки (кэш 14 дней).</div>';
+  const deepActive = r.deepMode || (r.deepChecked || 0) > 0;
+  const remain = r.remainingDeepCount || 0;
+  if (deepActive) {
+    const totalDeep = (r.deepChecked || 0) + remain;
+    html += '<div class="deepnote">🔍 Глубокий анализ: проверено ' + (r.deepChecked || 0) + ' из ' + totalDeep + ' машин (в кэше: ' + (r.deepCacheHits || 0) + ' · осталось непроверенных: ' + remain + ')' + (remain > 0 ? ' — запустите глубокий анализ повторно позже, скрипт продолжит с места остановки (кэш 14 дней).' : '') + '</div>';
+  }
   if (q || carFilter || anyTag()) {
     const m = s1.length + s2.length + s3.length + s4a.length + s4b.length + s5.length + s6a.length + s6b.length;
     $('#matchCount').textContent = 'Совпадений: ' + m + (q ? ' по «' + searchFilter.trim() + '»' : '') + (carFilter ? ' · машина: «' + carFilter + '»' : '') + (anyTag() ? ' · по фильтрам' : '');
@@ -1121,6 +1146,11 @@ $('#computeBtn').onclick = compute;
 /* ============ ТРЕКЕР ИЗМЕНЕНИЙ (diff с прошлой проверки) ============ */
 function ingestNew(data) {
   const norm = normalizeImport(data);
+  norm.deep = data.deep || {};
+  norm.deepMode = !!data.deepMode;
+  norm.deepCacheHits = data.deepCacheHits || 0;
+  norm.remainingDeepCount = data.remainingDeepCount || 0;
+  norm.deepNewChecked = data.deepNewChecked || 0;
   const snap = {
     profile: norm.profile, ts: Date.now(),
     following: parseLines(norm.following),
