@@ -1,4 +1,4 @@
-const CACHE = 'd2m-v12';
+const CACHE = 'd2m-v13';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', e => {
@@ -6,18 +6,38 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(
-    caches.match(e.request).then(hit =>
-      hit ||
-      fetch(e.request)
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  /* Навигация (в т.ч. переход по ссылке с данными в #d=) — всегда из сети:
+     иначе после перезаливки файлов браузер отдал бы устаревшую страницу из кэша,
+     в которой нет обработки #d= */
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req)
         .then(res => {
           const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
+          caches.open(CACHE).then(c => c.put('./', copy));
+          return res;
+        })
+        .catch(() => caches.match(req).then(m => m || caches.match('./')))
+    );
+    return;
+  }
+  e.respondWith(
+    caches.match(req).then(hit =>
+      hit ||
+      fetch(req)
+        .then(res => {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copy));
           return res;
         })
         .catch(() => caches.match('./index.html'))
