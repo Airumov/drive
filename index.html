@@ -34,6 +34,29 @@ button.warn{background:var(--accent2);color:#3a2400}
 #drop.over{border-color:var(--accent)}
 .bm{display:inline-block;background:var(--accent2);color:#3a2400;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none;border:1px dashed #7a5c1e;cursor:grab}
 details summary{cursor:pointer;color:var(--accent)}
+.chip.done{opacity:.4;text-decoration:line-through}
+.chip b{font-weight:600;color:#fff}
+.chip .carinfo{font-size:12px;color:var(--muted)}
+.chip{max-width:100%}
+.markbtn{display:inline-block;margin-right:7px;color:var(--muted);font-weight:700;cursor:pointer;user-select:none}
+.markbtn:hover{color:var(--ok)}
+.chip.done .markbtn{color:var(--ok)}
+#resultTools{margin:0 0 12px}
+#resultTools .toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#resultTools .toolrow input{flex:1;min-width:180px}
+.ctabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ctab{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;margin:0}
+.ctab.on{border-color:var(--accent);color:var(--text)}
+.d2bar{height:10px;border-radius:999px;background:#0c0e12;border:1px solid var(--line);overflow:hidden;margin:10px 0 6px;max-width:520px}
+.d2bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--ok),#7de08d);border-radius:999px}
+.d2pct{font-size:20px;font-weight:700;color:var(--ok)}
+#diffBox{background:#18200f;border:1px solid #3d4a2a;border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:14px}
+#diffBox h4{margin:0 0 8px;font-size:14px;color:#cfe3a8}
+.diffrow{margin:6px 0}
+.diffclose{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;margin-top:8px}
+.showall{background:transparent;border:1px dashed var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin:4px 6px 0 0}
+#toggleManual{color:var(--text);opacity:.7;border-bottom:1px dashed var(--line);text-decoration:none;font-size:13px}
+#toggleManual:hover{opacity:1}
 pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted)}
 .car-card{background:#12151c}
 .car-head{display:flex;gap:8px}
@@ -50,30 +73,36 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <section class="card">
-  <h2>1. Собери данные закладкой</h2>
-  <ol class="steps">
-    <li>Перетащи кнопку в панель закладок браузера (или правый клик по ней → «Добавить в закладки»).</li>
-    <li>Открой на drive2.ru страницу <b>своего</b> профиля: drive2.ru/users/ТВОЙ_НИК/</li>
-    <li>Нажми закладку — она сама выкачает списки (подписки, подписчики, все твои машины) и скачает файл.</li>
-  </ol>
-  <p><a id="bm" class="bm" href="#">⬇️ Drive2: собрать списки</a></p>
-  <button class="ghost" id="bmCopy">Скопировать код закладки</button>
-  <details><summary class="small">Показать код закладки</summary><pre id="bmCode"></pre></details>
+  <details id="collectCard" open>
+    <summary><b>Инструкция и закладка</b> <span class="small">▾</span></summary>
+    <h2 style="margin-top:10px">1. Собери данные закладкой</h2>
+    <ol class="steps">
+      <li>Один раз: перетащи кнопку в панель закладок браузера (или правый клик по ней → «Добавить в закладки»). Код закладки построен под адрес этого приложения.</li>
+      <li>Открой на drive2.ru страницу <b>своего</b> профиля: drive2.ru/users/ТВОЙ_НИК/</li>
+      <li>Нажми закладку — она сама соберёт подписки на людей и на машины, подписчиков профиля и каждой твоей машины (с индикацией прогресса; вкладка защищена от случайного закрытия, а промежуточный прогресс сохраняется), после чего сама откроет вкладку этого приложения и передаст данные напрямую — отчёт появится сразу.</li>
+    </ol>
+    <p class="small">Если вкладку заблокировал браузер, в бейдже на Drive2 появятся кнопки «Открыть результат» и «Скачать JSON». Данные передаются только в это приложение и никуда больше.</p>
+    <p><a id="bm" class="bm" href="#">⬇️ Drive2: собрать списки</a></p>
+    <button class="ghost" id="bmCopy">Скопировать код закладки</button>
+    <details><summary class="small">Показать код закладки</summary><pre id="bmCode"></pre></details>
+  </details>
 </section>
 
 <section class="card">
-  <h2>2. Загрузи файл сбора</h2>
-  <div id="drop">
-    <p><b>Перетащи сюда файл drive2-&lt;ник&gt;.json</b></p>
-    <p class="small">или</p>
-    <label class="small" style="margin:0"><input type="file" id="file" accept=".json,application/json" style="width:auto;background:transparent;border:0"></label>
-  </div>
-  <p class="small" style="margin-top:10px">
-    <button class="ghost" id="demo">Демо: данные airumov</button>
-    <button class="ghost" id="export">Экспорт JSON</button>
-    <button class="danger" id="clear">Очистить</button>
-  </p>
-  <p class="small">В демо «Подписки на машины» — реальная выборка с первой страницы от 27.12.2026 (всего таких подписок 1016); две записи с пометкой «(демо)» добавлены, чтобы показать смешанные разделы.</p>
+  <details id="manualJson">
+    <summary><b>Ручная загрузка / резервная копия JSON</b> <span class="small">(обычно не нужно — вкладка с отчётом откроется сама)</span></summary>
+    <div id="drop" style="margin-top:10px">
+      <p><b>Перетащи сюда файл drive2-&lt;ник&gt;.json</b></p>
+      <p class="small">или</p>
+      <label class="small" style="margin:0"><input type="file" id="file" accept=".json,application/json" style="width:auto;background:transparent;border:0"></label>
+    </div>
+    <p class="small" style="margin-top:10px">
+      <button class="ghost" id="demo">Демо: данные airumov</button>
+      <button class="ghost" id="export">Экспорт JSON</button>
+      <button class="danger" id="clear">Очистить</button>
+    </p>
+    <p class="small">В демо «Подписки на машины» — реальная выборка с первой страницы от 27.12.2026 (всего таких подписок 1016); две записи с пометкой «(демо)» добавлены, чтобы показать смешанные разделы.</p>
+  </details>
 </section>
 
 <section class="card hidden" id="manual">
@@ -97,6 +126,16 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 </section>
 <p class="small"><a href="#" id="toggleManual">Показать/скрыть ручной режим</a></p>
 
+<div class="hidden" id="diffBox"></div>
+<div class="hidden" id="resultTools">
+  <div class="toolrow">
+    <input id="searchBox" placeholder="Поиск по нику или модели авто…">
+    <button class="ghost" id="clearMarks">Сбросить отметки</button>
+  </div>
+  <div class="ctabs" id="carTabs"></div>
+  <div class="count" id="matchCount"></div>
+</div>
+
 <section class="card hidden" id="result"></section>
 </div>
 <div id="toast"></div>
@@ -109,7 +148,10 @@ let toastTimer = 0;
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4000); }
 
 /* ============ ЗАКЛАДКА-СБОРЩИК (запускается на drive2.ru) ============ */
-const COLLECTOR_SRC = `(async () => {
+const COLLECTOR_BODY = `(async () => {
+  if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
+  window.__d2MutualsRunning = true;
+  const APP_URL = '__APP_URL__';
   const origTitle = document.title;
   const badge = document.createElement('div');
   badge.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483000;background:#171a21;color:#e8ecf3;border:1px solid #262b35;border-radius:10px;padding:10px 14px;font:13px/1.4 monospace;max-width:340px;box-shadow:0 4px 16px rgba(0,0,0,.5);white-space:pre-wrap';
@@ -119,9 +161,26 @@ const COLLECTOR_SRC = `(async () => {
   const fr = document.createElement('iframe');
   fr.style.cssText = 'position:fixed;left:-9999px;top:0;width:1024px;height:768px;opacity:0;pointer-events:none;border:0';
   document.body.appendChild(fr);
+  let pwaReady = false, dataReceived = false, released = false;
+  const onMsg = e => { if (!e.data) return; if (e.data.type === 'D2_PWA_READY') pwaReady = true; if (e.data.type === 'D2_DATA_RECEIVED') dataReceived = true; };
+  window.addEventListener('message', onMsg);
+  const handleBeforeUnload = e => { e.preventDefault(); e.returnValue = 'Сбор данных ещё не завершён — точно закрыть вкладку?'; };
+  const release = () => {
+    if (released) return;
+    released = true;
+    window.removeEventListener('beforeunload', handleBeforeUnload);
+    window.removeEventListener('message', onMsg);
+    window.__d2MutualsRunning = false;
+  };
+  let win = null;
   try {
     const nick = (location.pathname.match(/^\\/users\\/([^\\/?#]+)/) || [])[1];
     if (!nick) throw new Error('Открой страницу СВОЕГО профиля: drive2.ru/users/НИК/');
+    const PROGRESS_KEY = 'd2_mutuals_progress_' + nick.toLowerCase();
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    say('Открываю вкладку с приложением...');
+    win = window.open(APP_URL, '_blank');
+    if (!win) say('Браузер заблокировал новую вкладку — кнопка «Открыть результат» появится после сбора.');
     const parseHtmlDoc = (html, mode) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const more = doc.querySelector('[data-action="subscribe.more"]');
@@ -191,9 +250,9 @@ const COLLECTOR_SRC = `(async () => {
               walk(JSON.parse(t));
             }
             if (htmlPart) {
-              const next = parseHtmlDoc(htmlPart);
-              const known = new Set(all.map(x => x.split(' | ')[1]));
-              next.items.forEach(it => { const h = it.split(' | ')[1]; if (!known.has(h)) { all.push(it); added++; } });
+              const next = parseHtmlDoc(htmlPart, mode);
+              const known = new Set(all.map(x => x.split(' | ')[mode === 'cars' ? 3 : 1]));
+              next.items.forEach(it => { const h = it.split(' | ')[mode === 'cars' ? 3 : 1]; if (!known.has(h)) { all.push(it); added++; } });
               nextMore = next.more;
             }
           }
@@ -209,60 +268,134 @@ const COLLECTOR_SRC = `(async () => {
       try { return await listViaFrame(url, label, mode); }
       catch (e) { say(label + ': iframe не сработал (' + e.message + '), пробую fetch...'); return await listViaFetch(url, label, mode); }
     }
+    const saveProgress = obj => { try { sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(obj)); } catch (e) {} };
+    const readProgress = () => {
+      try {
+        const raw = sessionStorage.getItem(PROGRESS_KEY);
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        if (!p || Date.now() - (p.t || 0) > 30 * 60 * 1000) return null;
+        if (!(p.following || p.followers || p.carFollow || (p.cars && p.cars.length))) return null;
+        return p;
+      } catch (e) { return null; }
+    };
+    let progress = readProgress();
+    if (progress) {
+      const part = [];
+      if (progress.following) part.push('подписок на людей ' + progress.following.length);
+      if (progress.followers) part.push('подписчиков ' + progress.followers.length);
+      if (progress.carFollow) part.push('подписок на машины ' + progress.carFollow.length);
+      if (progress.cars) part.push('машин с подписчиками ' + progress.cars.length + (progress.carLinks ? ' из ' + progress.carLinks.length : ''));
+      const keep = confirm('Незавершённый сбор от ' + new Date(progress.t).toLocaleTimeString() + ' (' + part.join(', ') + ').\\nПродолжить с недособранного этапа? «Отмена» — начать заново.');
+      if (!keep) progress = null;
+    }
+    let following = progress && progress.following ? progress.following : null;
+    let followers = progress && progress.followers ? progress.followers : null;
+    let carFollow = progress && progress.carFollow ? progress.carFollow : null;
+    let carLinks = progress && progress.carLinks ? progress.carLinks : null;
+    const carsDone = progress && progress.cars ? progress.cars : [];
     say('Профиль: ' + nick);
-    const following = await getList('/users/' + nick + '/following', 'Подписки на людей');
-    await wait(600);
-    const followers = await getList('/users/' + nick + '/followers', 'Подписчики');
-    await wait(600);
-    const carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars');
+    const snapshot = () => saveProgress({ t: Date.now(), following: following, followers: followers, carFollow: carFollow, carLinks: carLinks, cars: carsDone });
+    if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); }
+    if (!followers) { await wait(600); followers = await getList('/users/' + nick + '/followers', 'Подписчики'); snapshot(); }
+    if (!carFollow) { await wait(600); carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars'); snapshot(); }
+    snapshot();
     say('Ищу машины в профиле...');
-    const pr = await fetch('/users/' + nick + '/', { credentials: 'same-origin' });
-    const pdoc = new DOMParser().parseFromString(await pr.text(), 'text/html');
-    const seen = new Set();
-    const carLinks = [];
-    pdoc.querySelectorAll('a[href^="/r/"]').forEach(a => {
-      const h = (a.getAttribute('href') || '').replace(/\\/+$/, '');
-      const idm = h.match(/\\/(\\d{6,})\\/?$/);
-      if (!idm || seen.has(idm[1])) return;
-      seen.add(idm[1]);
-      carLinks.push({ url: h, name: (a.getAttribute('title') || a.textContent || '').trim() || h });
-    });
-    const cars = [];
-    for (const c of carLinks.slice(0, 12)) {
+    if (!carLinks) {
+      const pr = await fetch('/users/' + nick + '/', { credentials: 'same-origin' });
+      const pdoc = new DOMParser().parseFromString(await pr.text(), 'text/html');
+      const seen = new Set();
+      carLinks = [];
+      pdoc.querySelectorAll('a[href^="/r/"]').forEach(a => {
+        const h = (a.getAttribute('href') || '').replace(/\\/+$/, '');
+        const idm = h.match(/\\/(\\d{6,})\\/?$/);
+        if (!idm || seen.has(idm[1])) return;
+        seen.add(idm[1]);
+        carLinks.push({ url: h, name: (a.getAttribute('title') || a.textContent || '').trim() || h });
+      });
+      snapshot();
+    }
+    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: carsDone };
+    for (const c of carLinks.slice(carsDone.length)) {
       await wait(600);
       try {
         const list = await getList(c.url + '/followers/', 'Машина: ' + c.name);
-        if (list.length) cars.push({ url: c.url, name: c.name, nicks: list });
+        if (list.length) carsDone.push({ url: c.url, name: c.name, nicks: list });
+        snapshot();
       } catch (e) { say('Пропуск ' + c.url + ': ' + e.message); }
     }
-    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: cars };
-    const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'drive2-' + nick + '.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    say('Готово! Подписок на людей: ' + following.length + ', на машины: ' + carFollow.length + ', подписчиков: ' + followers.length + ', машин с подписчиками: ' + cars.length + '. Файл drive2-' + nick + '.json скачан — загрузи его в приложение.');
-    document.title = '✅ Сбор завершён';
-    setTimeout(() => { badge.remove(); fr.remove(); document.title = origTitle; }, 6000);
+    result.cars = carsDone;
+    const sendToWin = () => {
+      try { if (win && !win.closed) { win.postMessage({ type: 'D2_MUTUALS_DATA', payload: result }, '*'); return true; } } catch (e) {}
+      return false;
+    };
+    const finishOk = () => {
+      release();
+      try { sessionStorage.removeItem(PROGRESS_KEY); } catch (e) {}
+      say('Готово! Отчёт открыт во вкладке приложения. Эту вкладку можно закрыть.');
+      document.title = '✅ Сбор завершён';
+      setTimeout(() => { badge.remove(); fr.remove(); document.title = origTitle; }, 6000);
+    };
+    const fallbackOpen = () => {
+      say('Не удалось передать данные автоматически.');
+      const hint = document.createElement('div');
+      hint.textContent = 'Нажми «Открыть результат» и передай данные, либо скачай JSON-файл.';
+      badge.appendChild(hint);
+      const bo = document.createElement('button');
+      bo.textContent = 'Открыть результат';
+      bo.style.cssText = 'margin-top:10px;font:13px monospace;padding:6px 14px;display:block';
+      bo.onclick = () => {
+        const w2 = window.open(APP_URL, '_blank');
+        if (w2) { win = w2; startDup(); }
+        else say('Вкладку снова заблокировал браузер — разреши всплывающие окна для drive2.ru.');
+      };
+      const bs = document.createElement('button');
+      bs.textContent = 'Скачать JSON';
+      bs.style.cssText = 'margin-top:10px;font:13px monospace;padding:6px 14px;display:block';
+      bs.onclick = () => {
+        const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'drive2-' + nick + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        finishOk();
+      };
+      const bx = document.createElement('button');
+      bx.textContent = 'Закрыть';
+      bx.style.cssText = 'margin-top:10px;font:13px monospace;padding:6px 14px;display:block';
+      bx.onclick = () => { release(); badge.remove(); fr.remove(); document.title = origTitle; };
+      badge.appendChild(bo); badge.appendChild(bs); badge.appendChild(bx);
+    };
+    const startDup = () => {
+      sendToWin();
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        if (dataReceived) { clearInterval(iv); finishOk(); return; }
+        if (Date.now() - t0 > 15000 || !sendToWin()) { clearInterval(iv); fallbackOpen(); return; }
+      }, 500);
+    };
+    startDup();
   } catch (e) {
     say('Ошибка: ' + (e && e.message ? e.message : e));
     document.title = '❌ Ошибка сбора';
+    release();
     const hint = document.createElement('div');
-    hint.textContent = 'Открой страницу СВОЕГО профиля (drive2.ru/users/НИК/), войди в аккаунт и запусти закладку ещё раз.';
+    hint.textContent = 'Открой страницу СВОЕГО профиля (drive2.ru/users/НИК/), войди в аккаунт и запусти закладку ещё раз. Прогресс сохранён — при повторном запуске сбор продолжится с недособранного этапа.';
     badge.appendChild(hint);
     const b = document.createElement('button');
     b.textContent = 'Закрыть';
     b.style.cssText = 'margin-top:10px;font:13px monospace;padding:6px 14px';
-    b.onclick = () => { badge.remove(); fr.remove(); document.title = origTitle; };
+    b.onclick = () => { release(); badge.remove(); fr.remove(); document.title = origTitle; };
     badge.appendChild(b);
   }
 })()`;
-$('#bm').href = 'javascript:' + encodeURIComponent(COLLECTOR_SRC);
-$('#bmCode').textContent = 'javascript:' + encodeURIComponent(COLLECTOR_SRC);
+const COLLECTOR = COLLECTOR_BODY.replace('__APP_URL__', (window.location.origin + window.location.pathname).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+$('#bm').href = 'javascript:' + encodeURIComponent(COLLECTOR);
+$('#bmCode').textContent = 'javascript:' + encodeURIComponent(COLLECTOR);
 $('#bmCopy').onclick = async () => {
-  try { await navigator.clipboard.writeText('javascript:' + encodeURIComponent(COLLECTOR_SRC)); toast('Код закладки скопирован'); }
+  try { await navigator.clipboard.writeText('javascript:' + encodeURIComponent(COLLECTOR)); toast('Код закладки скопирован'); }
   catch (e) { toast('Не удалось скопировать — скопируй код из блока «Показать код закладки»'); }
 };
 
@@ -445,7 +578,7 @@ async function handleFile(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch (e) { toast('Это не JSON-файл'); return; }
   if (!data.following && !data.cars) { toast('В файле нет списков подписок'); return; }
-  applyData(normalizeImport(data));
+  applyData(ingestNew(data));
   toast('Данные загружены: ' + file.name);
 }
 $('#file').addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
@@ -466,7 +599,7 @@ $('#clear').onclick = () => {
   localStorage.removeItem('d2m-v1');
   state = { profile: '', following: '', followers: '', carFollowing: '', cars: [] };
   $('#profile').value = ''; $('#tFollowing').value = ''; $('#tFollowers').value = ''; $('#tCarFollowing').value = '';
-  renderCars(); updateCounts(); $('#result').classList.add('hidden');
+  renderCars(); updateCounts(); $('#result').classList.add('hidden'); $('#resultTools').classList.add('hidden'); $('#diffBox').classList.add('hidden');
 };
 
 $('#toggleManual').onclick = e => { e.preventDefault(); $('#manual').classList.toggle('hidden'); };
@@ -511,33 +644,95 @@ function compute() {
   const revCarInfo = [];
   cars.forEach(c => parseLines(c.data).forEach(x => { const k = keyOf(x); if (revCars.has(k) && !revCarInfo.find(v => v.k === k)) revCarInfo.push({ k, n: x.n, h: x.h || k, mine: revCars.get(k) }); }));
   const revProf = followers.filter(f => { const k = keyOf(f); return !allKeys.has(k) && !revCars.has(k); });
-  renderReport({ following, followers, carF, carsN: cars.length, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf });
+  renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf });
+}
+/* ============ ОТМЕТКИ, ПОИСК, ФИЛЬТРЫ ============ */
+const MARKS_KEY = 'd2m-marks-v1';
+const SNAPSHOT_KEY = 'd2m-snapshot-v1';
+let marksCache = null;
+function loadMarks() { if (marksCache) return marksCache; try { marksCache = new Set(JSON.parse(localStorage.getItem(MARKS_KEY) || '[]')); } catch (e) { marksCache = new Set(); } return marksCache; }
+function saveMarks() { try { localStorage.setItem(MARKS_KEY, JSON.stringify([...marksCache])); } catch (e) {} }
+let lastReport = null, searchFilter = '', carFilter = null, reportShownOnce = false;
+const openSecs = {}, expandedSecs = {};
+const prettyCar = s => {
+  let t = String(s || '').trim();
+  const m = t.match(/\/r\/([^/]+)\/([^/]+)/);
+  if (m) t = (m[1] + ' ' + m[2]).replace(/_/g, ' ');
+  return t || 'без названия';
+};
+const markKey = x => linkOf(x);
+function toggleMark(key) {
+  const marks = loadMarks();
+  if (marks.has(key)) marks.delete(key); else marks.add(key);
+  saveMarks();
+  if (lastReport) renderReport(lastReport);
+}
+function renderCarTabs() {
+  const host = $('#carTabs');
+  if (!host) return;
+  const cars = state.cars.filter(c => parseLines(c.data).length);
+  if (cars.length < 2) { host.innerHTML = ''; return; }
+  const nm = c => c.name || prettyCar(c.url);
+  host.innerHTML = '<button class="ctab' + (!carFilter ? ' on' : '') + '" data-cartab="">Все машины</button>' +
+    cars.map(c => '<button class="ctab' + (carFilter === nm(c) ? ' on' : '') + '" data-cartab="' + esc(nm(c)) + '">' + esc(nm(c)) + '</button>').join('');
 }
 function renderReport(r) {
+  lastReport = r;
   const box = $('#result');
+  const wasHidden = box.classList.contains('hidden');
   box.classList.remove('hidden');
-  const chips = arr => arr.map(x => '<a class="chip" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '">' + esc(x.n) + '</a>').join('') || '<span class="small">— пусто</span>';
+  $('#resultTools').classList.remove('hidden');
+  renderCarTabs();
+  const marks = loadMarks();
+  const q = (searchFilter || '').trim().toLowerCase();
+  const hay = x => ((x.n || '') + ' ' + (x.his || []).map(prettyCar).join(' ') + ' ' + (x.mine || []).map(prettyCar).join(' ')).toLowerCase();
+  const matchCar = x => !carFilter || (x.mine || []).indexOf(carFilter) >= 0;
+  const F = arr => (q || carFilter) ? arr.filter(x => matchCar(x) && (!q || hay(x).indexOf(q) >= 0)) : arr;
+  const s1 = F(r.s1), s2 = F(r.s2), s3 = F(r.s3), s4a = F(r.s4a), s4b = F(r.s4b), s5 = F(r.s5), s6a = F(r.revCar), s6b = F(r.revProf);
+  const chip = (x, cls, info) => {
+    const done = marks.has(markKey(x));
+    return '<a class="chip' + (cls ? ' ' + cls : '') + (done ? ' done' : '') + '" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '"><span class="markbtn" data-mark="' + esc(markKey(x)) + '" title="' + (done ? 'Снять отметку' : 'Пометить: отписался / обработано') + '">' + (done ? '✓' : '×') + '</span><b>' + esc(x.n) + '</b>' + (info ? '<span class="carinfo">' + esc(info) + '</span>' : '') + '</a>';
+  };
+  const chips = arr => arr.map(x => chip(x)).join('');
   const carChips = arr => arr.map(x => {
-    let t = esc(x.n);
-    if (x.his && x.his.length) t += ' — вы читаете: ' + esc(x.his.join(', '));
-    if (x.mine && x.mine.length) t += ' — он читает: ' + esc(x.mine.join(', '));
-    return '<a class="chip car" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '">' + t + '</a>';
-  }).join('') || '<span class="small">— пусто</span>';
+    let info = '';
+    if (x.his && x.his.length) info += ' — вы читаете: ' + x.his.map(prettyCar).join(', ');
+    if (x.mine && x.mine.length) info += ' — он читает: ' + x.mine.map(prettyCar).join(', ');
+    return chip(x, 'car', info);
+  }).join('');
   let html = '<h2>Результат</h2>';
   html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + '</p>';
-  html += '<p><b>Авто ↔ авто: ' + r.s1.length + ' · Профиль ↔ профиль: ' + r.s3.length + ' · Смешанных: ' + (r.s4a.length + r.s4b.length) + '</b></p>';
-  html += '<details open style="margin-top:12px"><summary><b>1. Взаимность по машинам (Авто ↔ Авто) — ' + r.s1.length + '</b></summary>' + carChips(r.s1) + '</details>';
-  html += '<details style="margin-top:6px"><summary><b>2. Нет взаимности по машинам (вы читаете авто, вас — нет) — ' + r.s2.length + '</b></summary>' + carChips(r.s2) + '</details>';
-  html += '<details open style="margin-top:6px"><summary><b>3. Взаимность по аккаунтам (Профиль ↔ Профиль) — ' + r.s3.length + '</b></summary>' + chips(r.s3) + '</details>';
-  html += '<details' + (r.s4a.length + r.s4b.length ? ' open' : '') + ' style="margin-top:6px"><summary><b>4. Смешанная взаимность — ' + (r.s4a.length + r.s4b.length) + '</b></summary>' +
-    '<p class="small" style="margin:8px 0 2px">Вы читаете его авто — он читает ваш профиль (' + r.s4a.length + '):</p>' + carChips(r.s4a) +
-    '<p class="small" style="margin:8px 0 2px">Вы читаете его профиль — он читает ваши авто (' + r.s4b.length + '):</p>' + carChips(r.s4b) + '</details>';
-  html += '<details style="margin-top:6px"><summary><b>5. Нет взаимности по аккаунтам (вы подписаны на профиль, вас — нет) — ' + r.s5.length + '</b></summary>' + chips(r.s5) + '</details>';
-  html += '<details style="margin-top:6px"><summary><b>6. Обратный список: читают вас, а вы их — нет — ' + (r.revCar.length + r.revProf.length) + '</b></summary>' +
-    '<p class="small" style="margin:8px 0 2px">Читают ваши машины (' + r.revCar.length + '):</p>' + carChips(r.revCar) +
-    '<p class="small" style="margin:8px 0 2px">Подписаны только на профиль (' + r.revProf.length + '):</p>' + chips(r.revProf) + '</details>';
+  const total = r.total || (r.s1.length + r.s2.length + r.s3.length + r.s4a.length + r.s4b.length + r.s5.length);
+  const mutual = r.s1.length + r.s3.length + r.s4a.length + r.s4b.length;
+  const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
+  html += '<div class="d2bar"><i style="width:' + pct + '%"></i></div>';
+  html += '<p><b>Взаимность: <span class="d2pct">' + pct + '%</span></b> <span class="small">— взаимных ' + mutual + ' из ' + total + ' (авто ↔ авто: ' + r.s1.length + ' · профиль ↔ профиль: ' + r.s3.length + ' · смешанных: ' + (r.s4a.length + r.s4b.length) + ')</span></p>';
+  if (q || carFilter) {
+    const m = s1.length + s2.length + s3.length + s4a.length + s4b.length + s5.length + s6a.length + s6b.length;
+    $('#matchCount').textContent = 'Совпадений: ' + m + (q ? ' по «' + searchFilter.trim() + '»' : '') + (carFilter ? ' · машина: «' + carFilter + '»' : '');
+  } else $('#matchCount').textContent = '';
+  const sec = (id, dflt, title, body) => {
+    if (!body) return '';
+    if (openSecs[id] === undefined) openSecs[id] = dflt;
+    return '<details data-sec="' + id + '"' + (openSecs[id] ? ' open' : '') + ' style="margin-top:10px"><summary><b>' + title + '</b></summary><div style="margin-top:8px">' + body + '</div></details>';
+  };
+  const lim = (id, arr, fn) => (arr.length <= 20 || expandedSecs[id]) ? fn(arr) : fn(arr.slice(0, 20)) + '<button class="showall" data-expand="' + id + '">Показать всех (' + arr.length + ')</button>';
+  const parts = [];
+  parts.push(sec('s2', true, '1. Нет взаимности по машинам (вы читаете авто, вас — нет) — ' + s2.length, carChips(s2)));
+  parts.push(sec('s5', true, '2. Нет взаимности по аккаунтам (вы подписаны на профиль, вас — нет) — ' + s5.length, chips(s5)));
+  parts.push(sec('s4', r.s4a.length + r.s4b.length > 0, '3. Смешанная взаимность — ' + (s4a.length + s4b.length), (s4a.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его авто — он читает ваш профиль (' + s4a.length + '):</p>' + carChips(s4a) : '') + (s4b.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его профиль — он читает ваши авто (' + s4b.length + '):</p>' + carChips(s4b) : '')));
+  parts.push(sec('s1', false, '4. Взаимность по машинам (Авто ↔ Авто) — ' + s1.length, lim('s1', s1, carChips)));
+  parts.push(sec('s3', false, '5. Взаимность по аккаунтам (Профиль ↔ Профиль) — ' + s3.length, lim('s3', s3, chips)));
+  parts.push(sec('s6', false, '6. Обратный список: читают вас, а вы их — нет — ' + (s6a.length + s6b.length), (s6a.length ? '<p class="small" style="margin:8px 0 2px">Читают ваши машины (' + s6a.length + '):</p>' + lim('s6a', s6a, carChips) : '') + (s6b.length ? '<p class="small" style="margin:8px 0 2px">Подписаны только на профиль (' + s6b.length + '):</p>' + lim('s6b', s6b, chips) : '')));
+  const shown = parts.filter(Boolean);
+  html += shown.length ? shown.join('') : '<p class="small">Под текущие фильтры ничего не попало.</p>';
   box.innerHTML = html;
-  box.scrollIntoView({ behavior: 'smooth' });
+  if (wasHidden) box.scrollIntoView({ behavior: 'smooth' });
+  if (!reportShownOnce) {
+    reportShownOnce = true;
+    const cc = $('#collectCard');
+    if (cc) cc.removeAttribute('open');
+  }
 }
 window.compute = compute;
 function carsCount() { return state.cars.filter(c => parseLines(c.data).length).length; }
@@ -1958,7 +2153,97 @@ $('#demo').onclick = () => {
 const cb = document.createElement('button');
 cb.className = 'warn'; cb.textContent = 'Проверить взаимность'; cb.id = 'computeBtn';
 cb.onclick = compute;
-$('#demo').parentNode.insertBefore(cb, $('#demo'));
+$('#manualJson').parentNode.insertBefore(cb, $('#manualJson'));
+
+/* ============ ТРЕКЕР ИЗМЕНЕНИЙ (diff с прошлой проверки) ============ */
+function ingestNew(data) {
+  const norm = normalizeImport(data);
+  let prev = null;
+  try { prev = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || 'null'); } catch (e) { prev = null; }
+  if (prev && prev.profile && norm.profile && String(prev.profile).toLowerCase() === String(norm.profile).toLowerCase()) {
+    renderDiff(buildDiff(prev, norm), prev);
+  }
+  const snap = {
+    profile: norm.profile, ts: Date.now(),
+    following: parseLines(norm.following),
+    followers: parseLines(norm.followers),
+    carFollowing: parseCarLines(norm.carFollowing),
+    cars: norm.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data) }))
+  };
+  try { localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snap)); } catch (e) {}
+  return norm;
+}
+function buildDiff(prev, next) {
+  const kk = e => (e.h || '').toLowerCase() || ('/users/' + (e.n || '').toLowerCase() + '/');
+  const collect = arr => {
+    const m = new Map();
+    (arr || []).forEach(e => { const k2 = kk(e); if (!m.has(k2)) m.set(k2, { n: e.n, h: k2 }); });
+    return m;
+  };
+  const diffM = (a, b) => { const out = []; a.forEach((v, k2) => { if (!b.has(k2)) out.push(Object.assign({}, v)); }); return out; };
+  const pFol = collect(prev.followers), nFol = collect(next.followers);
+  const pSub = collect(prev.following), nSub = collect(next.following);
+  const pCarF = collect(prev.carFollowing), nCarF = collect(next.carFollowing);
+  const pCars = new Map(), nCars = new Map();
+  (prev.cars || []).forEach(c => c.nicks.forEach(e => { const k2 = kk(e); if (!pCars.has(k2)) pCars.set(k2, { n: e.n, cars: new Set() }); pCars.get(k2).cars.add(c.name || prettyCar(c.url)); }));
+  (next.cars || []).forEach(c => c.nicks.forEach(e => { const k2 = kk(e); if (!nCars.has(k2)) nCars.set(k2, { n: e.n, cars: new Set() }); nCars.get(k2).cars.add(c.name || prettyCar(c.url)); }));
+  const lostCars = [], gainedCars = [];
+  pCars.forEach((v, k2) => { if (!nCars.has(k2)) lostCars.push({ n: v.n, h: k2, cars: [...v.cars] }); });
+  nCars.forEach((v, k2) => { if (!pCars.has(k2)) gainedCars.push({ n: v.n, h: k2, cars: [...v.cars] }); });
+  return {
+    lostFol: diffM(pFol, nFol), gainedFol: diffM(nFol, pFol),
+    lostCars, gainedCars,
+    meUnfol: diffM(pSub, nSub), meNew: diffM(nSub, pSub),
+    meUnfolCars: diffM(pCarF, nCarF), meNewCars: diffM(nCarF, pCarF)
+  };
+}
+function renderDiff(d, prev) {
+  const box = $('#diffBox');
+  if (!box) return;
+  const dChip = x => '<a class="chip" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(x.h || '/users/' + (x.n || '').toLowerCase() + '/') + '"><b>' + esc(x.n || '?') + '</b></a>';
+  const dCar = x => '<a class="chip car" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(x.h || '/users/' + (x.n || '').toLowerCase() + '/') + '"><b>' + esc(x.n || '?') + '</b><span class="carinfo"> (' + (x.cars || []).map(prettyCar).join(', ') + ')</span></a>';
+  const rows = [];
+  if (d.lostFol.length) rows.push('<p class="diffrow">↘ Отписались от твоего профиля (' + d.lostFol.length + '): ' + d.lostFol.slice(0, 50).map(dChip).join('') + '</p>');
+  if (d.gainedFol.length) rows.push('<p class="diffrow">↗ Новые подписчики профиля (' + d.gainedFol.length + '): ' + d.gainedFol.slice(0, 50).map(dChip).join('') + '</p>');
+  if (d.lostCars.length) rows.push('<p class="diffrow">↘ Отписались от твоих машин (' + d.lostCars.length + '): ' + d.lostCars.slice(0, 50).map(dCar).join('') + '</p>');
+  if (d.gainedCars.length) rows.push('<p class="diffrow">↗ Новые на твоих машинах (' + d.gainedCars.length + '): ' + d.gainedCars.slice(0, 50).map(dCar).join('') + '</p>');
+  if (d.meUnfol.length) rows.push('<p class="diffrow">Ты отписался от профилей (' + d.meUnfol.length + '): ' + d.meUnfol.slice(0, 50).map(dChip).join('') + '</p>');
+  if (d.meNew.length) rows.push('<p class="diffrow">Ты подписался на новых (' + d.meNew.length + '): ' + d.meNew.slice(0, 50).map(dChip).join('') + '</p>');
+  if (d.meUnfolCars.length) rows.push('<p class="diffrow">Ты отписался от авто (' + d.meUnfolCars.length + '): ' + d.meUnfolCars.slice(0, 50).map(dCar).join('') + '</p>');
+  if (d.meNewCars.length) rows.push('<p class="diffrow">Ты подписался на новые авто (' + d.meNewCars.length + '): ' + d.meNewCars.slice(0, 50).map(dCar).join('') + '</p>');
+  if (!rows.length) { box.classList.add('hidden'); return; }
+  const when = prev && prev.ts ? new Date(prev.ts).toLocaleString() : '';
+  box.innerHTML = '<h4>Изменения с прошлой проверки' + (when ? ' (' + esc(when) + ')' : '') + '</h4>' + rows.join('') + '<button class="diffclose" id="diffClose">Скрыть</button>';
+  box.classList.remove('hidden');
+  $('#diffClose').onclick = () => {
+    try { const s = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || '{}'); s.dismissed = true; localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(s)); } catch (e) {}
+    box.classList.add('hidden');
+  };
+}
+
+/* ============ ПРИЁМ ДАННЫХ ИЗ ЗАКЛАДКИ (postMessage) ============ */
+if (window.opener) { try { window.opener.postMessage({ type: 'D2_PWA_READY' }, '*'); } catch (e) {} }
+window.addEventListener('message', e => {
+  const p = e.data && e.data.type === 'D2_MUTUALS_DATA' ? e.data.payload : null;
+  if (!p || typeof p !== 'object' || (!p.following && !p.carFollowing && !p.cars)) return;
+  try { if (e.source) e.source.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
+  applyData(ingestNew(p));
+  toast('Данные получены из закладки — отчёт построен');
+});
+
+/* ============ ПОИСК, ОТМЕТКИ, ТАБЫ МАШИН (обработчики) ============ */
+document.addEventListener('click', e => {
+  const mk = e.target.getAttribute && e.target.getAttribute('data-mark');
+  if (mk) { e.preventDefault(); e.stopPropagation(); toggleMark(mk); return; }
+  const ex = e.target.getAttribute && e.target.getAttribute('data-expand');
+  if (ex) { e.preventDefault(); e.stopPropagation(); expandedSecs[ex] = true; if (lastReport) renderReport(lastReport); return; }
+  const ct = e.target.getAttribute && e.target.getAttribute('data-cartab');
+  if (ct !== null) { carFilter = ct || null; renderCarTabs(); if (lastReport) renderReport(lastReport); return; }
+  const dsec = e.target.closest ? e.target.closest('details[data-sec]') : null;
+  if (dsec) openSecs[dsec.getAttribute('data-sec')] = dsec.hasAttribute('open');
+});
+$('#searchBox').addEventListener('input', e => { searchFilter = e.target.value; if (lastReport) renderReport(lastReport); });
+$('#clearMarks').addEventListener('click', () => { marksCache = new Set(); saveMarks(); if (lastReport) renderReport(lastReport); toast('Отметки сброшены'); });
 
 /* ============ PWA ============ */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
