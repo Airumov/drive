@@ -229,7 +229,8 @@ const COLLECTOR_BODY = `(async () => {
   badge.appendChild(badgeTxt);
   const badgeBtns = document.createElement('div');
   badge.appendChild(badgeBtns);
-  const say = t => { badgeTxt.textContent = t; document.title = t; };
+  let phaseTag = '';
+  const say = t => { const p = phaseTag ? phaseTag + ' ' : ''; badgeTxt.textContent = p + t; document.title = p + t; };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const fr = document.createElement('iframe');
   fr.style.cssText = 'position:fixed;left:-9999px;top:0;width:1024px;height:768px;opacity:0;pointer-events:none;border:0';
@@ -247,6 +248,7 @@ const COLLECTOR_BODY = `(async () => {
   };
   let win = null;
   const handshake = w => {
+    if (!w) { fallbackOpen(); return; }
     win = w;
     const onReady = e => { try { if (e && e.data && e.data.type === 'D2_PWA_READY') sendToWin(); } catch (err) {} };
     window.addEventListener('message', onReady);
@@ -295,11 +297,15 @@ const COLLECTOR_BODY = `(async () => {
       timer = setInterval(() => { left--; if (left <= 0) pick(false); else cdEl.textContent = 'Автозапуск обычного сбора через ' + left + ' сек...'; }, 1000);
     });
     window.addEventListener('beforeunload', handleBeforeUnload);
-    say('Выбрано: ' + (DEEP_MODE ? '🔍 Глубокий анализ' : '⚡ Обычный сбор') + '. Открываю вкладку с приложением...');
-    win = window.open(APP_URL, '_blank');
-    try { window.focus(); } catch (e) {}
-    if (!win) say('Браузер заблокировал новую вкладку — кнопка «📊 Открыть готовый отчёт» появится после сбора.');
-    handshake(win);
+    if (DEEP_MODE) {
+      phaseTag = '[Этап 1/2: Сбор списков]';
+      say('🔍 Глубокий анализ. Собираю списки — вкладку с отчётом открою после завершения, чтобы она не засыпала.');
+    } else {
+      say('⚡ Обычный сбор. Открываю вкладку с приложением...');
+      win = window.open(APP_URL, '_blank');
+      try { window.focus(); } catch (e) {}
+      if (!win) say('Браузер заблокировал новую вкладку — кнопка «📊 Открыть готовый отчёт» появится после сбора.');
+    }
     const parseHtmlDoc = (html, mode) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const more = doc.querySelector('[data-action="subscribe.more"]');
@@ -512,7 +518,8 @@ const COLLECTOR_BODY = `(async () => {
       stopBtn.style.cssText = 'margin-top:8px;font:13px monospace;padding:6px 12px;display:block;background:#ff6b6b;color:#fff;border:0;border-radius:8px;cursor:pointer';
       stopBtn.onclick = () => { stopFlag = true; say('Останавливаю глубокий анализ — готовлю отчёт из собранного...'); };
       badgeBtns.appendChild(stopBtn);
-      say('🔍 Глубокий анализ: ' + order.length + ' подписок на машины (не-взаимные — первыми)...');
+      phaseTag = '[Этап 2/2: Глубокий анализ]';
+      say('Проверяю ' + order.length + ' подписок на машины (не-взаимные — первыми)...');
       let checked = 0;
       for (const it of order) {
         if (stopFlag) break;
@@ -551,7 +558,7 @@ const COLLECTOR_BODY = `(async () => {
               deepCache[carUrl] = cd;
               saveDeep();
               newCount++;
-              say('🔍 Глубокий анализ: ' + newCount + ' / ' + NEW_LIMIT + ' новых (всего в списке: ' + order.length + ')...');
+              say('Проверено: ' + newCount + ' / ' + NEW_LIMIT + ' новых (всего в списке: ' + order.length + ')...');
             } catch (e) {
               if (stopFlag) break;
               cd = null;
@@ -583,16 +590,16 @@ const COLLECTOR_BODY = `(async () => {
       stopBtn.remove();
       result.deepNewChecked = newCount;
       result.remainingDeepCount = Math.max(0, order.length - checked);
-      if (limitReached) {
-        release();
-        say('✅ Проверено ' + newCount + ' новых машин (лимит прохода: ' + NEW_LIMIT + '). Открываю отчёт — при следующем запуске продолжится с места остановки.');
-      } else if (stopFlag) {
-        release();
-        say('Глубокий анализ остановлен — открываю отчёт по собранному. Остальное допроверится при следующем запуске (кэш 14 дней).');
-      }
+      result.deepStopReason = limitReached ? 'limit' : (stopFlag ? 'stop' : 'done');
     }
     const sendToWin = () => {
-      try { if (win && !win.closed) { win.postMessage({ type: 'D2_MUTUALS_DATA', payload: result }, '*'); return true; } } catch (e) {}
+      try {
+        if (win && !win.closed) {
+          try { win.name = 'D2_MUTUALS_PAYLOAD:' + JSON.stringify(result); } catch (e) {}
+          win.postMessage({ type: 'D2_MUTUALS_DATA', payload: result }, '*');
+          return true;
+        }
+      } catch (e) {}
       return false;
     };
     const finishOk = () => {
@@ -634,6 +641,44 @@ const COLLECTOR_BODY = `(async () => {
       bx.onclick = () => { release(); badge.remove(); fr.remove(); document.title = origTitle; };
       badgeBtns.appendChild(bo); badgeBtns.appendChild(bs); badgeBtns.appendChild(bx);
     };
+    const showOpenButtons = msg => {
+      say(msg);
+      const bo = document.createElement('button');
+      bo.textContent = '📊 Открыть готовый отчёт';
+      bo.style.cssText = 'margin-top:10px;font:15px system-ui;padding:12px 20px;display:block;width:100%;background:#4da3ff;color:#08243f;border:0;border-radius:10px;font-weight:700;cursor:pointer';
+      bo.onclick = () => {
+        const w2 = window.open(APP_URL, '_blank');
+        if (!w2) { say('Вкладку заблокировал браузер — разреши всплывающие окна для drive2.ru или скачай JSON.'); return; }
+        try { w2.name = 'D2_MUTUALS_PAYLOAD:' + JSON.stringify(result); } catch (e) {}
+        handshake(w2);
+      };
+      const bs = document.createElement('button');
+      bs.textContent = 'Скачать JSON';
+      bs.style.cssText = 'margin-top:8px;font:13px monospace;padding:6px 14px;display:block;width:100%';
+      bs.onclick = () => {
+        const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'drive2-' + nick + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        finishOk();
+      };
+      badgeBtns.appendChild(bo); badgeBtns.appendChild(bs);
+    };
+    phaseTag = '';
+    if (DEEP_MODE) {
+      release();
+      if (result.deepStopReason === 'limit') showOpenButtons('✅ Проверено ' + (result.deepNewChecked || 0) + ' новых машин (лимит прохода 150). Открывай отчёт — при следующем запуске продолжится с места остановки.');
+      else if (result.deepStopReason === 'stop') showOpenButtons('⏹ Остановлено — отчёт по собранному. Остальное допроверится при следующем запуске (кэш 14 дней).');
+      else showOpenButtons('✅ Глубокий анализ завершён. Открывай отчёт.');
+    } else if (win) {
+      say('Сбор завершён — передаю данные в отчёт...');
+      handshake(win);
+    } else {
+      fallbackOpen();
+    }
   } catch (e) {
     say('Ошибка: ' + (e && e.message ? e.message : e));
     document.title = '❌ Ошибка сбора';
@@ -1170,6 +1215,19 @@ function renderDiff(d, prev) {
 
 /* ============ ПРИЁМ ДАННЫХ ИЗ ЗАКЛАДКИ (postMessage) ============ */
 if (window.opener) { try { window.opener.postMessage({ type: 'D2_PWA_READY' }, '*'); } catch (e) {} }
+try {
+  if (window.name && window.name.indexOf('D2_MUTUALS_PAYLOAD:') === 0) {
+    const raw = window.name.slice('D2_MUTUALS_PAYLOAD:'.length);
+    window.name = '';
+    const p = JSON.parse(raw);
+    if (p && typeof p === 'object' && (p.following || p.carFollowing || p.cars)) {
+      try { if (window.opener) window.opener.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
+      hideWaiting(true);
+      applyData(ingestNew(p));
+      toast('Данные получены из закладки — отчёт построен');
+    }
+  }
+} catch (e) {}
 window.addEventListener('message', e => {
   const p = e.data && e.data.type === 'D2_MUTUALS_DATA' ? e.data.payload : null;
   if (!p || typeof p !== 'object' || (!p.following && !p.carFollowing && !p.cars)) return;
