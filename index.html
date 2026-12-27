@@ -246,6 +246,17 @@ const COLLECTOR_BODY = `(async () => {
     window.__d2MutualsRunning = false;
   };
   let win = null;
+  const handshake = w => {
+    win = w;
+    const onReady = e => { try { if (e && e.data && e.data.type === 'D2_PWA_READY') sendToWin(); } catch (err) {} };
+    window.addEventListener('message', onReady);
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (dataReceived) { clearInterval(iv); window.removeEventListener('message', onReady); finishOk(); return; }
+      if (Date.now() - t0 > 15000) { clearInterval(iv); window.removeEventListener('message', onReady); if (dataReceived) { finishOk(); return; } fallbackOpen(); return; }
+      sendToWin();
+    }, 300);
+  };
   try {
     const nick = (location.pathname.match(/^\\/users\\/([^\\/?#]+)/) || [])[1];
     if (!nick) throw new Error('Открой страницу СВОЕГО профиля: drive2.ru/users/НИК/');
@@ -288,6 +299,7 @@ const COLLECTOR_BODY = `(async () => {
     win = window.open(APP_URL, '_blank');
     try { window.focus(); } catch (e) {}
     if (!win) say('Браузер заблокировал новую вкладку — кнопка «📊 Открыть готовый отчёт» появится после сбора.');
+    handshake(win);
     const parseHtmlDoc = (html, mode) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const more = doc.querySelector('[data-action="subscribe.more"]');
@@ -520,12 +532,22 @@ const COLLECTOR_BODY = `(async () => {
               const html = await deepFetch('https://www.drive2.ru' + carUrl);
               const doc = new DOMParser().parseFromString(html, 'text/html');
               const txt = doc.body ? doc.body.textContent : '';
+              const former = /(бывшая\\s*машина|машина\\s*продана)/i.test(txt);
               const bj = txt.match(/Бортжурнал\\s*(\\d+)/);
-              const bjIdx = txt.indexOf('Бортжурнал');
-              const seg = bjIdx >= 0 ? txt.slice(bjIdx, bjIdx + 2500) : txt;
-              const rel = seg.match(/(\\d+\\s*(?:секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)[^а-я]{0,10}(?:назад)?)/i);
-              const abs = seg.match(/\\d{1,2}\\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\\s+\\d{4})?/);
-              cd = { checkedAt: Date.now(), postsCount: bj ? parseInt(bj[1], 10) : 0, monthsAgo: relToMonths(rel ? rel[1] : (abs ? abs[0] : '')) };
+              const postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || null);
+              let monthsAgo = null;
+              try {
+                const times = Array.from(doc.querySelectorAll('time[datetime]')).map(t => new Date(t.getAttribute('datetime')).getTime()).filter(x => !isNaN(x) && x <= Date.now());
+                if (times.length) monthsAgo = Math.max(0, Math.round((Date.now() - Math.max.apply(null, times)) / (30 * 24 * 3600 * 1000)));
+              } catch (e2) {}
+              if (monthsAgo == null) {
+                const bjIdx = txt.indexOf('Бортжурнал');
+                const seg = bjIdx >= 0 ? txt.slice(bjIdx, bjIdx + 2500) : txt;
+                const rel = seg.match(/(\\d+\\s*(?:секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)[^а-я]{0,10}(?:назад)?)/i);
+                const abs = seg.match(/\\d{1,2}\\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\\s+\\d{4})?/);
+                monthsAgo = relToMonths(rel ? rel[1] : (abs ? abs[0] : ''));
+              }
+              cd = { checkedAt: Date.now(), isFormer: former, postsCount: postsCount, monthsAgo: monthsAgo };
               deepCache[carUrl] = cd;
               saveDeep();
               newCount++;
@@ -544,9 +566,9 @@ const COLLECTOR_BODY = `(async () => {
             try {
               const html2 = await deepFetch('https://www.drive2.ru' + ownKey);
               const doc2 = new DOMParser().parseFromString(html2, 'text/html');
-              const txt2 = doc2.body ? doc2.body.textContent : '';
-              const vm = txt2.match(/Был на сайте\\s+([^.,\\n]{1,40})/i);
-              od = { checkedAt: Date.now(), visitMonthsAgo: vm ? relToMonths(vm[1]) : null };
+              const txt2 = doc2.body ? doc2.body.innerText : '';
+              const vm = txt2.match(/(?:Был|Была) на сайте\\s+([^.,\\n]{1,40})/i);
+              od = { checkedAt: Date.now(), visitMonthsAgo: /онлайн/i.test(txt2) ? 0 : (vm ? relToMonths(vm[1]) : null) };
               deepCache['u:' + ownKey] = od;
               saveDeep();
             } catch (e) {
@@ -590,7 +612,7 @@ const COLLECTOR_BODY = `(async () => {
       bo.style.cssText = 'margin-top:10px;font:14px system-ui;padding:10px 18px;display:block;background:#4da3ff;color:#08243f;border:0;border-radius:8px;font-weight:700;cursor:pointer';
       bo.onclick = () => {
         const w2 = window.open(APP_URL, '_blank');
-        if (w2) { win = w2; startDup(); }
+        if (w2) handshake(w2);
         else say('Вкладку снова заблокировал браузер — разреши всплывающие окна для drive2.ru.');
       };
       const bs = document.createElement('button');
@@ -612,15 +634,6 @@ const COLLECTOR_BODY = `(async () => {
       bx.onclick = () => { release(); badge.remove(); fr.remove(); document.title = origTitle; };
       badgeBtns.appendChild(bo); badgeBtns.appendChild(bs); badgeBtns.appendChild(bx);
     };
-    const startDup = () => {
-      sendToWin();
-      const t0 = Date.now();
-      const iv = setInterval(() => {
-        if (dataReceived) { clearInterval(iv); finishOk(); return; }
-        if (Date.now() - t0 > 15000 || !sendToWin()) { clearInterval(iv); fallbackOpen(); return; }
-      }, 500);
-    };
-    startDup();
   } catch (e) {
     say('Ошибка: ' + (e && e.message ? e.message : e));
     document.title = '❌ Ошибка сбора';
@@ -922,7 +935,8 @@ function compute() {
   [s1, s2, s3, s4a, s4b, s5].forEach(arr => arr.forEach(x => { x.d = deep[normKey(x.h || keyOf(x))] || null; }));
   revCarInfo.forEach(x => { x.d = deep[normKey(x.h || x.k)] || null; });
   revProf.forEach(x => { x.d = deep[normKey(x.h || keyOf(x))] || null; });
-  renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf, remainingDeepCount: (state.deepMeta || {}).remainingDeepCount || 0, deepNewChecked: (state.deepMeta || {}).deepNewChecked || 0 });
+  const deepChecked = Object.keys(deep).reduce((s, ok) => s + Object.keys(deep[ok].cars || {}).length, 0);
+  renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf, deepChecked, remainingDeepCount: (state.deepMeta || {}).remainingDeepCount || 0, deepNewChecked: (state.deepMeta || {}).deepNewChecked || 0 });
   trackGoal('report_loaded');
 }
 /* ============ ОТМЕТКИ, ПОИСК, ФИЛЬТРЫ ============ */
@@ -966,10 +980,10 @@ function deepBadge(x) {
   const parts = [];
   if (cs.some(c => c.isFormer)) parts.push('Бывшая');
   const low = cs.find(c => c.postsCount != null && c.postsCount <= 2);
-  if (low) parts.push(low.postsCount === 0 ? 'БЖ пуст' : low.postsCount === 1 ? 'БЖ: 1 запись' : 'БЖ: ' + low.postsCount + ' записи');
+  if (low) parts.push(low.postsCount === 0 ? 'БЖ пуст' : 'БЖ: ' + low.postsCount);
   const ops = cs.filter(c => c.monthsAgo != null).map(c => c.monthsAgo);
   if (ops.length && Math.max.apply(null, ops) > 6) parts.push('Пост: ' + fmtMonths(Math.max.apply(null, ops)) + ' назад');
-  if (d.visitMonthsAgo != null && d.visitMonthsAgo > 6) parts.push('Не был: ' + fmtMonths(d.visitMonthsAgo));
+  if (d.visitMonthsAgo != null && d.visitMonthsAgo > 6) parts.push('Был ' + fmtMonths(d.visitMonthsAgo) + ' назад');
   return parts.length ? ' <span class="deepbadge">' + esc(parts.slice(0, 2).join(' · ')) + '</span>' : '';
 }
 const prettyCar = s => {
@@ -1041,13 +1055,13 @@ function renderReport(r) {
   }).join('');
   let html = '<h2>Результат</h2>';
   const marksN = marks.size;
-  html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + (marksN ? ' <button class="diffclose" data-clearmarks="1" style="margin:0 0 0 8px;vertical-align:middle">Сбросить отметки (' + marksN + ')</button>' : '') + '</p>';
+  html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + (r.deepChecked ? ' · Проверено глубоко: ' + r.deepChecked + ' из ' + r.carF.length + ' машин' : '') + (marksN ? ' <button class="diffclose" data-clearmarks="1" style="margin:0 0 0 8px;vertical-align:middle">Сбросить отметки (' + marksN + ')</button>' : '') + '</p>';
   const total = r.total || (r.s1.length + r.s2.length + r.s3.length + r.s4a.length + r.s4b.length + r.s5.length);
   const mutual = r.s1.length + r.s3.length + r.s4a.length + r.s4b.length;
   const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
   html += '<div class="d2bar"><i style="width:' + pct + '%"></i></div>';
   html += '<p><b>Взаимность: <span class="d2pct">' + pct + '%</span></b> <span class="small">— взаимных ' + mutual + ' из ' + total + ' (авто ↔ авто: ' + r.s1.length + ' · профиль ↔ профиль: ' + r.s3.length + ' · смешанных: ' + (r.s4a.length + r.s4b.length) + ')</span></p>';
-  if (r.remainingDeepCount > 0) html += '<div class="deepnote">Проверено ' + (r.deepNewChecked || 0) + ' новых машин за этот проход (осталось непроверенных: ' + r.remainingDeepCount + '). Запустите глубокий анализ повторно позже — скрипт продолжит с места остановки.</div>';
+  if (r.remainingDeepCount > 0) html += '<div class="deepnote">Проверено глубоко: ' + (r.deepChecked || 0) + ' из ' + r.carF.length + ' машин. Непроверенных осталось: ' + r.remainingDeepCount + ' — запустите глубокий анализ повторно позже, скрипт продолжит с места остановки (кэш 14 дней).</div>';
   if (q || carFilter || anyTag()) {
     const m = s1.length + s2.length + s3.length + s4a.length + s4b.length + s5.length + s6a.length + s6b.length;
     $('#matchCount').textContent = 'Совпадений: ' + m + (q ? ' по «' + searchFilter.trim() + '»' : '') + (carFilter ? ' · машина: «' + carFilter + '»' : '') + (anyTag() ? ' · по фильтрам' : '');
