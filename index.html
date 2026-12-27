@@ -73,6 +73,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
     <button class="ghost" id="export">Экспорт JSON</button>
     <button class="danger" id="clear">Очистить</button>
   </p>
+  <p class="small">В демо «Подписки на машины» — реальная выборка с первой страницы от 27.12.2026 (всего таких подписок 1016); две записи с пометкой «(демо)» добавлены, чтобы показать смешанные разделы.</p>
 </section>
 
 <section class="card hidden" id="manual">
@@ -87,6 +88,10 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
   <textarea id="tFollowers"></textarea><div class="count" id="cFollowers"></div>
   <button class="ghost" data-auto="followers">Авто: первые 50</button>
   <button class="ghost" data-paste="tFollowers">Вставить из буфера</button>
+  <label>Подписки на машины (строки «Имя владельца | /users/владелец/ | Название машины | /r/.../»)</label>
+  <textarea id="tCarFollowing"></textarea><div class="count" id="cCarFollowing"></div>
+  <button class="ghost" data-auto="carsfollowing">Авто: первые 50</button>
+  <button class="ghost" data-paste="tCarFollowing">Вставить из буфера</button>
   <div id="cars"></div>
   <button class="ghost" id="addCar">+ Добавить машину</button>
 </section>
@@ -117,12 +122,10 @@ const COLLECTOR_SRC = `(async () => {
   try {
     const nick = (location.pathname.match(/^\\/users\\/([^\\/?#]+)/) || [])[1];
     if (!nick) throw new Error('Открой страницу СВОЕГО профиля: drive2.ru/users/НИК/');
-    const parseHtmlDoc = html => {
+    const parseHtmlDoc = (html, mode) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
-      const m = new Map();
-      doc.querySelectorAll('.subs-user .c-username').forEach(a => { const h = a.getAttribute('href'); if (h) m.set(h, a.textContent.trim()); });
       const more = doc.querySelector('[data-action="subscribe.more"]');
-      return { items: [...m.entries()].map(kv => kv[1] + ' | ' + kv[0]), more: more ? { type: more.getAttribute('data-type'), id: more.getAttribute('data-id'), key: more.getAttribute('data-key') } : null };
+      return { items: collectIn(doc, mode || 'users'), more: more ? { type: more.getAttribute('data-type'), id: more.getAttribute('data-id'), key: more.getAttribute('data-key') } : null };
     };
     const loadFrame = url => new Promise((res, rej) => {
       const to = setTimeout(() => rej(new Error('iframe не загрузился (таймаут)')), 20000);
@@ -130,32 +133,46 @@ const COLLECTOR_SRC = `(async () => {
       fr.src = url;
     });
     const namesIn = doc => [...doc.querySelectorAll('.subs-user .c-username')];
-    const collect = doc => {
+    const carCardsIn = doc => [...doc.querySelectorAll('.c-car-card-sa')];
+    const countIn = (doc, mode) => mode === 'cars' ? carCardsIn(doc).length : namesIn(doc).length;
+    const collectIn = (doc, mode) => {
+      if (mode === 'cars') {
+        const m = new Map();
+        carCardsIn(doc).forEach(card => {
+          const ua = card.querySelector('a.u-link-area');
+          const tt = card.querySelector('.c-car-card-sa__caption .c-car-title');
+          const oa = card.querySelector('.c-car-card-sa__owner a.c-username');
+          if (!ua || !oa) return;
+          const u = ua.getAttribute('href') || '';
+          if (!m.has(u.toLowerCase())) m.set(u.toLowerCase(), (oa.textContent || '').trim() + ' | ' + (oa.getAttribute('href') || '') + ' | ' + (tt ? tt.textContent.trim() : '') + ' | ' + u);
+        });
+        return [...m.values()];
+      }
       const m = new Map();
       namesIn(doc).forEach(a => { const h = a.getAttribute('href'); if (h && !m.has(h)) m.set(h, a.textContent.trim()); });
       return [...m.entries()].map(kv => kv[1] + ' | ' + kv[0]);
     };
-    async function listViaFrame(url, label) {
+    async function listViaFrame(url, label, mode) {
       await loadFrame(url);
       const doc = fr.contentDocument;
       if (!doc) throw new Error('iframe недоступен');
-      if (!namesIn(doc).length && !doc.querySelector('[data-action="subscribe.more"]')) throw new Error('список в iframe не читается');
-      let prev = namesIn(doc).length, same = 0;
+      if (!countIn(doc, mode) && !doc.querySelector('[data-action="subscribe.more"]')) throw new Error('список в iframe не читается');
+      let prev = countIn(doc, mode), same = 0;
       for (let i = 0; i < 150; i++) {
         const b = doc.querySelector('[data-action="subscribe.more"]');
         if (!b) break;
         b.click();
         await wait(1000);
-        const n = namesIn(doc).length;
+        const n = countIn(doc, mode);
         say(label + ': ' + n + '...');
         if (n <= prev) { same++; if (same >= 2) break; } else { same = 0; prev = n; }
       }
-      return collect(doc);
+      return collectIn(doc, mode);
     }
-    async function listViaFetch(url, label) {
+    async function listViaFetch(url, label, mode) {
       const r = await fetch(url, { credentials: 'same-origin' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      let page = parseHtmlDoc(await r.text());
+      let page = parseHtmlDoc(await r.text(), mode);
       const all = page.items.slice();
       let guard = 0, stuck = 0;
       while (page.more && all.length < 5000 && guard++ < 80) {
@@ -188,14 +205,16 @@ const COLLECTOR_SRC = `(async () => {
       }
       return all;
     }
-    async function getList(url, label) {
-      try { return await listViaFrame(url, label); }
-      catch (e) { say(label + ': iframe не сработал (' + e.message + '), пробую fetch...'); return await listViaFetch(url, label); }
+    async function getList(url, label, mode) {
+      try { return await listViaFrame(url, label, mode); }
+      catch (e) { say(label + ': iframe не сработал (' + e.message + '), пробую fetch...'); return await listViaFetch(url, label, mode); }
     }
     say('Профиль: ' + nick);
-    const following = await getList('/users/' + nick + '/following', 'Подписки');
+    const following = await getList('/users/' + nick + '/following', 'Подписки на людей');
     await wait(600);
     const followers = await getList('/users/' + nick + '/followers', 'Подписчики');
+    await wait(600);
+    const carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars');
     say('Ищу машины в профиле...');
     const pr = await fetch('/users/' + nick + '/', { credentials: 'same-origin' });
     const pdoc = new DOMParser().parseFromString(await pr.text(), 'text/html');
@@ -216,7 +235,7 @@ const COLLECTOR_SRC = `(async () => {
         if (list.length) cars.push({ url: c.url, name: c.name, nicks: list });
       } catch (e) { say('Пропуск ' + c.url + ': ' + e.message); }
     }
-    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, cars: cars };
+    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: cars };
     const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -224,7 +243,7 @@ const COLLECTOR_SRC = `(async () => {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    say('Готово! Подписки: ' + following.length + ', подписчики: ' + followers.length + ', машин: ' + cars.length + '. Файл drive2-' + nick + '.json скачан — загрузи его в приложение.');
+    say('Готово! Подписок на людей: ' + following.length + ', на машины: ' + carFollow.length + ', подписчиков: ' + followers.length + ', машин с подписчиками: ' + cars.length + '. Файл drive2-' + nick + '.json скачан — загрузи его в приложение.');
     document.title = '✅ Сбор завершён';
     setTimeout(() => { badge.remove(); fr.remove(); document.title = origTitle; }, 6000);
   } catch (e) {
@@ -248,7 +267,19 @@ $('#bmCopy').onclick = async () => {
 };
 
 /* ============ СОСТОЯНИЕ ============ */
-let state = { profile: '', following: '', followers: '', cars: [] };
+let state = { profile: '', following: '', followers: '', carFollowing: '', cars: [] };
+function parseCarLines(text) {
+  const out = [];
+  (text || '').split(/\r?\n/).forEach(l => {
+    l = l.trim();
+    if (!l || l[0] === '#') return;
+    const p = l.split(' | ').map(s => s.trim());
+    if (p.length >= 4) out.push({ n: p[0], h: p[1], c: p[2], u: p[3] });
+    else out.push({ n: p[0] || '', h: '/users/' + (p[0] || '').toLowerCase() + '/', c: p[1] || '', u: p[2] || '' });
+  });
+  return out;
+}
+const carKeyOf = e => e.h ? e.h.toLowerCase() : ('/users/' + e.n.toLowerCase() + '/');
 function parseLines(text) {
   const out = [];
   (text || '').split(/\r?\n/).forEach(l => {
@@ -264,7 +295,7 @@ const keyOf = x => x.h ? x.h.toLowerCase() : ('/users/' + x.n.toLowerCase() + '/
 const linkOf = x => x.h || ('/users/' + x.n.toLowerCase() + '/');
 
 function save() {
-  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, cars: state.cars })); } catch (e) {}
+  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, carFollowing: $('#tCarFollowing').value, cars: state.cars })); } catch (e) {}
 }
 function load() {
   try {
@@ -273,6 +304,7 @@ function load() {
     $('#profile').value = d.profile || '';
     $('#tFollowing').value = d.following || '';
     $('#tFollowers').value = d.followers || '';
+    $('#tCarFollowing').value = d.carFollowing || '';
     state.cars = d.cars || [];
     renderCars();
     updateCounts();
@@ -319,9 +351,11 @@ $('#addCar').onclick = () => { state.cars.push({ name: '', url: '', data: '' });
 function updateCounts() {
   updCount($('#cFollowing'), $('#tFollowing').value);
   updCount($('#cFollowers'), $('#tFollowers').value);
+  updCount($('#cCarFollowing'), $('#tCarFollowing').value);
 }
 $('#tFollowing').addEventListener('input', e => { updCount($('#cFollowing'), e.target.value); save(); });
 $('#tFollowers').addEventListener('input', e => { updCount($('#cFollowers'), e.target.value); save(); });
+$('#tCarFollowing').addEventListener('input', e => { updCount($('#cCarFollowing'), e.target.value); save(); });
 $('#profile').addEventListener('input', save);
 
 async function pasteTo(cb) {
@@ -350,39 +384,52 @@ async function fetchPage(url) {
   }
   throw new Error('прокси не ответили');
 }
-async function autoFill(url, cb, btn) {
+async function autoFill(url, cb, btn, mode) {
   if (!url) { toast('Сначала укажи профиль или ссылку на машину'); return; }
   btn.disabled = true; const old = btn.textContent; btn.textContent = 'Загрузка…';
   try {
-    const { items, hasMore } = parseHtml(await fetchPage(url));
-    cb(items.map(x => x.n + ' | ' + x.h).join('\n'));
+    const { items, hasMore } = parseHtml(await fetchPage(url), mode);
+    cb(items.map(x => x.n + (x.h ? ' | ' + x.h : '') + (mode === 'cars' ? ' | ' + (x.c || '') + ' | ' + (x.u || '') : '')).join('\n'));
     toast('Получено ' + items.length + (hasMore ? '. На странице есть ещё — добери закладкой.' : ''));
   } catch (e) { toast('Не вышло: ' + e.message); }
   btn.disabled = false; btn.textContent = old;
 }
-function parseHtml(html) {
+function parseHtml(html, mode) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const items = [];
-  doc.querySelectorAll('.subs-user .c-username').forEach(a => items.push({ n: a.textContent.trim(), h: a.getAttribute('href') || '' }));
+  if (mode === 'cars') {
+    doc.querySelectorAll('.c-car-card-sa').forEach(card => {
+      const ua = card.querySelector('a.u-link-area');
+      const tt = card.querySelector('.c-car-card-sa__caption .c-car-title');
+      const oa = card.querySelector('.c-car-card-sa__owner a.c-username');
+      if (!ua || !oa) return;
+      items.push({ n: (oa.textContent || '').trim(), h: oa.getAttribute('href') || '', c: tt ? tt.textContent.trim() : '', u: ua.getAttribute('href') || '' });
+    });
+  } else {
+    doc.querySelectorAll('.subs-user .c-username').forEach(a => items.push({ n: a.textContent.trim(), h: a.getAttribute('href') || '' }));
+  }
   return { items, hasMore: !!doc.querySelector('[data-action="subscribe.more"]') };
 }
 document.addEventListener('click', e => {
   const a = e.target.getAttribute && e.target.getAttribute('data-auto');
   if (!a) return;
   const nick = ($('#profile').value.match(/users\/([^\/?#]+)/) || [])[1];
-  const url = a === 'following'
-    ? (nick ? 'https://www.drive2.ru/users/' + nick + '/following' : '')
-    : (nick ? 'https://www.drive2.ru/users/' + nick + '/followers' : '');
-  autoFill(url, v => { $('#' + (a === 'following' ? 'tFollowing' : 'tFollowers')).value = v; updateCounts(); save(); }, e.target);
+  const base = nick ? 'https://www.drive2.ru/users/' + nick + '/' : '';
+  const url = a === 'following' ? base + 'following'
+    : a === 'carsfollowing' ? base + 'carsfollowing'
+    : base + 'followers';
+  autoFill(url, v => { $('#' + (a === 'carsfollowing' ? 'tCarFollowing' : a === 'following' ? 'tFollowing' : 'tFollowers')).value = v; updateCounts(); save(); }, e.target, a === 'carsfollowing' ? 'cars' : 'users');
 });
 
 /* ============ ИМПОРТ / ЭКСПОРТ / ДЕМО ============ */
 function normalizeImport(data) {
   const conv = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + (x.h ? ' | ' + x.h : '')));
+  const convC = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + ' | ' + (x.h || '/users/' + (x.n || '').toLowerCase() + '/') + ' | ' + (x.c || '') + ' | ' + (x.u || '')));
   return {
     profile: data.profile || '',
     following: conv(data.following).join('\n'),
     followers: conv(data.followers).join('\n'),
+    carFollowing: convC(data.carFollowing).join('\n'),
     cars: (data.cars || []).map(c => ({ name: c.name || '', url: c.url || '', data: conv(c.nicks || (typeof c.data === 'string' ? c.data.split(/\r?\n/) : c.data) || []).join('\n') }))
   };
 }
@@ -390,6 +437,7 @@ function applyData(d) {
   $('#profile').value = d.profile ? (d.profile.startsWith('http') ? d.profile : 'https://www.drive2.ru/users/' + d.profile + '/') : '';
   $('#tFollowing').value = d.following;
   $('#tFollowers').value = d.followers;
+  $('#tCarFollowing').value = d.carFollowing || '';
   state.cars = d.cars;
   renderCars(); updateCounts(); save(); compute();
 }
@@ -407,7 +455,7 @@ const drop = $('#drop');
 drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
 
 $('#export').onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: 'drive2-mutuals', v: 1, profile: $('#profile').value, following: parseLines($('#tFollowing').value), followers: parseLines($('#tFollowers').value), cars: state.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data).map(x => x.n + ' | ' + x.h) })) }, null, 1)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'drive2-mutuals', v: 1, profile: $('#profile').value, following: parseLines($('#tFollowing').value), followers: parseLines($('#tFollowers').value), carFollowing: parseCarLines($('#tCarFollowing').value).map(e => e.n + ' | ' + e.h + ' | ' + e.c + ' | ' + e.u), cars: state.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data).map(x => x.n + ' | ' + x.h) })) }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'drive2-mutuals-export.json';
@@ -416,8 +464,8 @@ $('#export').onclick = () => {
 $('#clear').onclick = () => {
   if (!confirm('Очистить все введённые данные?')) return;
   localStorage.removeItem('d2m-v1');
-  state = { profile: '', following: '', followers: '', cars: [] };
-  $('#profile').value = ''; $('#tFollowing').value = ''; $('#tFollowers').value = '';
+  state = { profile: '', following: '', followers: '', carFollowing: '', cars: [] };
+  $('#profile').value = ''; $('#tFollowing').value = ''; $('#tFollowers').value = ''; $('#tCarFollowing').value = '';
   renderCars(); updateCounts(); $('#result').classList.add('hidden');
 };
 
@@ -427,7 +475,8 @@ $('#toggleManual').onclick = e => { e.preventDefault(); $('#manual').classList.t
 function compute() {
   const following = parseLines($('#tFollowing').value);
   const followers = parseLines($('#tFollowers').value);
-  if (!following.length) { toast('Сначала загрузи список подписок'); return; }
+  const carF = parseCarLines($('#tCarFollowing').value);
+  if (!following.length && !carF.length) { toast('Сначала загрузи список подписок'); return; }
   const cars = [];
   state.cars.forEach(c => {
     const list = parseLines(c.data);
@@ -435,31 +484,58 @@ function compute() {
   });
   const fset = new Set(followers.map(keyOf));
   const subSet = new Set(following.map(keyOf));
-  const direct = [], via = [], none = [];
-  following.forEach(s => {
-    const k = keyOf(s);
-    if (fset.has(k)) { direct.push(s); return; }
-    const cs = [];
-    cars.forEach(c => { if (c.set.has(k)) cs.push(c.name); });
-    if (cs.length) via.push({ s, cars: cs }); else none.push(s);
+  const nameOf = new Map();
+  following.forEach(s => nameOf.set(keyOf(s), { n: s.n, h: s.h || ('/users/' + s.n.toLowerCase() + '/') }));
+  carF.forEach(e => { const k = carKeyOf(e); if (!nameOf.has(k)) nameOf.set(k, { n: e.n, h: carKeyOf(e) }); });
+  const heReadsMyCars = new Map();
+  cars.forEach(c => c.set.forEach(k => { if (!heReadsMyCars.has(k)) heReadsMyCars.set(k, []); heReadsMyCars.get(k).push(c.name); }));
+  const iReadHisCars = new Map();
+  carF.forEach(e => { const k = carKeyOf(e); if (!iReadHisCars.has(k)) iReadHisCars.set(k, []); if (e.c && iReadHisCars.get(k).indexOf(e.c) < 0) iReadHisCars.get(k).push(e.c); });
+  const s1 = [], s2 = [], s3 = [], s4a = [], s4b = [], s5 = [];
+  const allKeys = new Set([...subSet, ...iReadHisCars.keys()]);
+  allKeys.forEach(k => {
+    const info = nameOf.get(k) || { n: k, h: k };
+    const myPeople = subSet.has(k);
+    const hisProf = fset.has(k);
+    const hisCars = heReadsMyCars.get(k) || [];
+    const myCars = iReadHisCars.get(k) || [];
+    if (myCars.length && hisCars.length) s1.push(Object.assign({}, info, { his: myCars, mine: hisCars }));
+    else if (myCars.length && hisProf) s4a.push(Object.assign({}, info, { his: myCars }));
+    else if (!myCars.length && myPeople && hisCars.length) s4b.push(Object.assign({}, info, { mine: hisCars }));
+    else if (myCars.length) s2.push(Object.assign({}, info, { his: myCars }));
+    else if (myPeople && hisProf) s3.push(info);
+    else s5.push(info);
   });
-  const reverse = followers.filter(f => !subSet.has(keyOf(f)));
-  renderReport({ following, followers, direct, via, none, reverse });
+  const revCars = new Map();
+  heReadsMyCars.forEach((names, k) => { if (!allKeys.has(k)) revCars.set(k, names); });
+  const revCarInfo = [];
+  cars.forEach(c => parseLines(c.data).forEach(x => { const k = keyOf(x); if (revCars.has(k) && !revCarInfo.find(v => v.k === k)) revCarInfo.push({ k, n: x.n, h: x.h || k, mine: revCars.get(k) }); }));
+  const revProf = followers.filter(f => { const k = keyOf(f); return !allKeys.has(k) && !revCars.has(k); });
+  renderReport({ following, followers, carF, carsN: cars.length, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf });
 }
 function renderReport(r) {
   const box = $('#result');
   box.classList.remove('hidden');
-  const chips = arr => arr.map(x => '<a class="chip" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '">' + esc(x.n) + '</a>').join('') || '<span class="small">— нет</span>';
+  const chips = arr => arr.map(x => '<a class="chip" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '">' + esc(x.n) + '</a>').join('') || '<span class="small">— пусто</span>';
+  const carChips = arr => arr.map(x => {
+    let t = esc(x.n);
+    if (x.his && x.his.length) t += ' — вы читаете: ' + esc(x.his.join(', '));
+    if (x.mine && x.mine.length) t += ' — он читает: ' + esc(x.mine.join(', '));
+    return '<a class="chip car" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '">' + t + '</a>';
+  }).join('') || '<span class="small">— пусто</span>';
   let html = '<h2>Результат</h2>';
-  html += '<p class="small">Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Машин учтено: ' + carsCount() + '</p>';
-  html += '<p><b>Итого взаимных: ' + (r.direct.length + r.via.length) + ' из ' + r.following.length + '</b></p>';
-  html += '<h3>Взаимные напрямую (' + r.direct.length + ')</h3>' + chips(r.direct);
-  if (r.via.length) {
-    html += '<h3>Взаимные через машины (' + r.via.length + ')</h3>';
-    html += r.via.map(v => '<a class="chip car" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(v.s)) + '">' + esc(v.s.n) + ' · ' + esc(v.cars.join(' + ')) + '</a>').join('');
-  }
-  html += '<h3>Нет взаимности (' + r.none.length + ')</h3>' + chips(r.none);
-  html += '<details style="margin-top:16px"><summary>Обратный список: подписаны на тебя, а ты на них — нет (' + r.reverse.length + ')</summary><p class="small">' + chips(r.reverse) + '</p></details>';
+  html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + '</p>';
+  html += '<p><b>Авто ↔ авто: ' + r.s1.length + ' · Профиль ↔ профиль: ' + r.s3.length + ' · Смешанных: ' + (r.s4a.length + r.s4b.length) + '</b></p>';
+  html += '<details open style="margin-top:12px"><summary><b>1. Взаимность по машинам (Авто ↔ Авто) — ' + r.s1.length + '</b></summary>' + carChips(r.s1) + '</details>';
+  html += '<details style="margin-top:6px"><summary><b>2. Нет взаимности по машинам (вы читаете авто, вас — нет) — ' + r.s2.length + '</b></summary>' + carChips(r.s2) + '</details>';
+  html += '<details open style="margin-top:6px"><summary><b>3. Взаимность по аккаунтам (Профиль ↔ Профиль) — ' + r.s3.length + '</b></summary>' + chips(r.s3) + '</details>';
+  html += '<details' + (r.s4a.length + r.s4b.length ? ' open' : '') + ' style="margin-top:6px"><summary><b>4. Смешанная взаимность — ' + (r.s4a.length + r.s4b.length) + '</b></summary>' +
+    '<p class="small" style="margin:8px 0 2px">Вы читаете его авто — он читает ваш профиль (' + r.s4a.length + '):</p>' + carChips(r.s4a) +
+    '<p class="small" style="margin:8px 0 2px">Вы читаете его профиль — он читает ваши авто (' + r.s4b.length + '):</p>' + carChips(r.s4b) + '</details>';
+  html += '<details style="margin-top:6px"><summary><b>5. Нет взаимности по аккаунтам (вы подписаны на профиль, вас — нет) — ' + r.s5.length + '</b></summary>' + chips(r.s5) + '</details>';
+  html += '<details style="margin-top:6px"><summary><b>6. Обратный список: читают вас, а вы их — нет — ' + (r.revCar.length + r.revProf.length) + '</b></summary>' +
+    '<p class="small" style="margin:8px 0 2px">Читают ваши машины (' + r.revCar.length + '):</p>' + carChips(r.revCar) +
+    '<p class="small" style="margin:8px 0 2px">Подписаны только на профиль (' + r.revProf.length + '):</p>' + chips(r.revProf) + '</details>';
   box.innerHTML = html;
   box.scrollIntoView({ behavior: 'smooth' });
 }
@@ -778,7 +854,30 @@ ZenGo
 SCANER059
 aptemgrid2010
 damapic
-vetluga777`,
+vetluga777
+Демо_Аккаунт`,
+  carFollowing: `Nightscar | /users/nightscar/ | Lada Niva Travel | /r/lada/niva_travel/745863609380247072/
+StasNik85 | /users/stasnik85/ | Kia Sorento Gt-line Чëрный бегемот | /r/kia/sorento/559946363605877028/
+MaksGoldenCrown | /users/maksgoldencrown/ | Toyota Crown Его Величество Царь | /r/toyota/crown/743831711892122741/
+Lizalizavetta | /users/lizalizavetta/ | Renault Duster Дусик | /r/renault/duster/651719575519378613/
+Margan1 | /users/margan1/ | Cadillac Escalade ESV Покоритель дорог | /r/cadillac/escalade_esv/580949234719656089/
+Stasyan38 | /users/stasyan38/ | Mitsubishi Outlander BlackOut | /r/mitsubishi/outlander/660798517907825738/
+Fatkhutd1nov | /users/fatkhutd1nov/ | Lada 2115 Midnight | /r/lada/2115/576838710499213402/
+Kolotoosha | /users/kolotoosha/ | Kia Ceed | /r/kia/ceed/500828647037338671/
+TD-TD | /users/td-td/ | Voyah Free 1.0 | /r/voyah/free/667729839209328212/
+Denis-1704 | /users/denis-1704/ | Mercedes-Benz E-Class E550K 4MATIC | /r/mercedes/e_class/702881225949320246/
+Gad-men | /users/gad-men/ | BMW 5 series 530D | /r/bmw/5_series/1299445/
+Rinat990 | /users/rinat990/ | Volkswagen Lamando L | /r/volkswagen/lamando_l/734978444265262503/
+maksimpassim | /users/maksimpassim/ | Hyundai Sonata Доминиканский мандарин | /r/hyundai/sonata/678518247301060093/
+Tula71Jolion | /users/tula71jolion/ | Haval Jolion | /r/haval/jolion/704587942873546727/
+BMWEkb166 | /users/bmwekb166/ | BMW 5 series | /r/bmw/5_series/743023295967796720/
+AleksMinsk7 | /users/aleksminsk7/ | Changan CS75 Plus Чаныш | /r/changan/cs75_plus/743015599386412064/
+4K6RMA | /users/4k6rma/ | Lada 2112 Желто-зеленый металик | /r/lada/2112/544995479369286671/
+Nonyrik | /users/nonyrik/ | Buick Envision White Frost Tricoat | /r/buick/envision/744101916874657856/
+kiryha860 | /users/kiryha860/ | Toyota Corolla PRESTIGE | /r/toyota/corolla/517212744680735038/
+Ravenous | /users/ravenous/ | Subaru Levorg Family_Rocket | /r/subaru/levorg/744034846665351405/
+TOMERLAN | /users/tomerlan/ | (демо) Kia Stinger | /r/kia/stinger/999999999001/
+Демо_Аккаунт | /users/demo_account/ | (демо) Kia Sportage | /r/kia/sportage/999999999002/`,
   cars: [
     { name: 'Kia Pro_Ceed «PRO_вер(ен)ный_ДРУГ»', url: 'https://www.drive2.ru/r/kia/pro_ceed/1045131/followers/', data: `Fatkhutd1nov
 Kolotoosha
@@ -1850,6 +1949,7 @@ $('#demo').onclick = () => {
   $('#profile').value = 'https://www.drive2.ru/users/airumov/';
   $('#tFollowing').value = DEMO.following;
   $('#tFollowers').value = DEMO.followers;
+  $('#tCarFollowing').value = DEMO.carFollowing;
   state.cars = DEMO.cars.map(c => ({ name: c.name, url: c.url, data: c.data }));
   renderCars(); updateCounts(); save(); compute();
 };
