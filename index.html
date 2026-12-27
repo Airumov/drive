@@ -123,8 +123,10 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 
 <section class="card hidden" id="waitCard">
   <div class="spinner"></div>
-  <p style="margin:10px 0 4px"><b>Идёт сбор списков на Drive2…</b></p>
+  <p style="margin:10px 0 2px"><b id="waitStatus">Идёт сбор списков…</b></p>
+  <p class="small" style="margin:0 0 6px" id="waitTimer">Прошло: 0 сек</p>
   <p class="small" style="margin:0">Не закрывайте эту вкладку — отчёт появится здесь автоматически после завершения.</p>
+  <div class="note" id="waitTip">💡 Совет: нажми на крестик внутри любого чипа, чтобы отметить тех, от кого уже отписался — отметки сохранятся даже после перезагрузки страницы.</div>
   <p class="small" style="margin:10px 0 0"><a href="#" id="waitExit">Открыть форму вручную</a></p>
 </section>
 
@@ -176,7 +178,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
     </details>
   </details>
 </section>
-<section class="card support">
+<section class="card support" id="supportCard">
   <p class="small" style="margin:0 0 10px">☕ Сервис бесплатный и работает без серверов. Если скрипт помог навести порядок в подписках — можно угостить автора кофе.</p>
   <a class="support-btn" href="https://pay.cloudtips.ru/p/5f072f19" target="_blank" rel="noopener">Поддержать проект</a>
 </section>
@@ -650,6 +652,8 @@ $('#clear').onclick = () => {
   state = { profile: '', following: '', followers: '', carFollowing: '', cars: [] };
   $('#profile').value = ''; $('#tFollowing').value = ''; $('#tFollowers').value = ''; $('#tCarFollowing').value = '';
   renderCars(); updateCounts(); $('#result').classList.add('hidden'); $('#resultTools').classList.add('hidden'); $('#diffBox').classList.add('hidden');
+  const sp = $('#supportCard');
+  if (sp) sp.classList.remove('hidden');
 };
 
 /* ============ ВКЛАДКИ ПК/ТЕЛЕФОН ============ */
@@ -716,7 +720,11 @@ const openSecs = {}, expandedSecs = {};
 const prettyCar = s => {
   let t = String(s || '').trim();
   const m = t.match(/\/r\/([^/]+)\/([^/]+)/);
-  if (m) t = (m[1] + ' ' + m[2]).replace(/_/g, ' ').split(/\s+/).map(w => /^[0-9]/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  if (m) t = (m[1] + ' ' + m[2]).replace(/_/g, ' ').split(/\s+/).map(w => {
+    if (/^[0-9]/.test(w)) return w;
+    if (w.length >= 2 && w.length <= 3 && !/[aeiou]/i.test(w)) return w.toUpperCase();
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }).join(' ');
   return t || 'без названия';
 };
 const markKey = x => linkOf(x);
@@ -788,6 +796,8 @@ function renderReport(r) {
   html += shown.length ? shown.join('') : '<p class="small">Под текущие фильтры ничего не попало.</p>';
   html += '<div class="support-report"><p class="small" style="margin:0 0 8px">☕ Сервис бесплатный и работает без серверов. Если скрипт помог навести порядок в подписках — можно угостить автора кофе.</p><a class="support-btn" href="https://pay.cloudtips.ru/p/5f072f19" target="_blank" rel="noopener">Поддержать проект</a></div>';
   box.innerHTML = html;
+  const spCard = $('#supportCard');
+  if (spCard) spCard.classList.add('hidden');
   if (wasHidden) box.scrollIntoView({ behavior: 'smooth' });
   if (!reportShownOnce) {
     reportShownOnce = true;
@@ -883,24 +893,50 @@ window.addEventListener('message', e => {
 });
 
 /* ============ ЭКРАН ОЖИДАНИЯ (#waiting) ============ */
-function hideWaiting(clearHash) {
-  const wc = $('#waitCard');
-  if (!wc || wc.classList.contains('hidden')) return;
-  wc.classList.add('hidden');
-  const cs = $('#collectCard');
-  if (cs) cs.closest('.card').classList.remove('hidden');
-  const fb = $('#fallback');
-  if (fb) fb.classList.remove('hidden');
-  try { if (clearHash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+const WAIT_STATUS = ['Идёт сбор списков…', 'Листаем страницы подписок…', 'Проверяем читателей в гараже…', 'Сверяем взаимность…', 'Ещё немного, уже почти всё…', 'Осталось совсем чуть-чуть…', 'Финальная проверка данных…'];
+const WAIT_TIPS = [
+  '💡 Совет: нажми на крестик внутри любого чипа, чтобы отметить тех, от кого уже отписался — отметки сохранятся даже после перезагрузки страницы.',
+  '💡 Совет: при повторной проверке приложение само покажет, кто отписался или подписался с прошлого раза.',
+  '💡 Совет: используй фильтры по машинам вверху отчёта, чтобы посмотреть взаимность по каждому авто в гараже отдельно.',
+  '💡 Совет: всё работает локально в твоём браузере — логины, пароли и списки никуда не отправляются.'
+];
+let waitTimers = [];
+function stopWaiting() { waitTimers.forEach(clearInterval); waitTimers = []; }
+function startWaiting() {
+  stopWaiting();
+  const st = $('#waitStatus'), tm = $('#waitTimer'), tip = $('#waitTip');
+  if (!st) return;
+  let si = 0, ti = 0, sec = 0;
+  st.textContent = WAIT_STATUS[0];
+  if (tm) tm.textContent = 'Прошло: 0 сек';
+  if (tip) tip.textContent = WAIT_TIPS[0];
+  waitTimers.push(setInterval(() => { si = (si + 1) % WAIT_STATUS.length; st.textContent = WAIT_STATUS[si]; }, 3500));
+  if (tm) waitTimers.push(setInterval(() => { sec++; tm.textContent = 'Прошло: ' + sec + ' сек'; }, 1000));
+  if (tip) waitTimers.push(setInterval(() => { ti = (ti + 1) % WAIT_TIPS.length; tip.textContent = WAIT_TIPS[ti]; }, 6500));
 }
-if (location.hash === '#waiting') {
+function enterWaiting() {
   const wc = $('#waitCard');
   if (wc) wc.classList.remove('hidden');
   const cs = $('#collectCard');
   if (cs) cs.closest('.card').classList.add('hidden');
   const fb = $('#fallback');
   if (fb) fb.classList.add('hidden');
+  startWaiting();
 }
+function hideWaiting(clearHash) {
+  const wc = $('#waitCard');
+  if (!wc || wc.classList.contains('hidden')) return;
+  stopWaiting();
+  wc.classList.add('hidden');
+  const cs = $('#collectCard');
+  if (cs) cs.closest('.card').classList.remove('hidden');
+  const fb = $('#fallback');
+  if (fb) fb.classList.remove('hidden');
+  const sp = $('#supportCard');
+  if (sp) sp.classList.remove('hidden');
+  try { if (clearHash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
+if (location.hash === '#waiting') enterWaiting();
 const waitExit = $('#waitExit');
 if (waitExit) waitExit.onclick = e => { e.preventDefault(); hideWaiting(true); };
 
