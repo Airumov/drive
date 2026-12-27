@@ -1,4 +1,4 @@
-const CACHE = 'd2m-v9';
+const CACHE = 'd2m-v10';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', e => {

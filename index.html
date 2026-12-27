@@ -874,8 +874,9 @@ document.addEventListener('click', e => {
 
 /* ============ ИМПОРТ / ЭКСПОРТ ============ */
 function normalizeImport(data) {
-  const conv = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + (x.h ? ' | ' + x.h : '')));
-  const convC = arr => (arr || []).map(x => typeof x === 'string' ? x : (x.n + ' | ' + (x.h || '/users/' + (x.n || '').toLowerCase() + '/') + ' | ' + (x.c || '') + ' | ' + (x.u || '') + (x.f ? ' | former' : '')));
+  const asArr = v => Array.isArray(v) ? v : (v ? String(v).split(/\r?\n/) : []);
+  const conv = arr => asArr(arr).map(x => typeof x === 'string' ? x : (x.n + (x.h ? ' | ' + x.h : '')));
+  const convC = arr => asArr(arr).map(x => typeof x === 'string' ? x : (x.n + ' | ' + (x.h || '/users/' + (x.n || '').toLowerCase() + '/') + ' | ' + (x.c || '') + ' | ' + (x.u || '') + (x.f ? ' | former' : '')));
   return {
     profile: data.profile || '',
     following: conv(data.following).join('\n'),
@@ -886,10 +887,10 @@ function normalizeImport(data) {
 }
 function applyData(d) {
   $('#profile').value = d.profile ? (d.profile.startsWith('http') ? d.profile : 'https://www.drive2.ru/users/' + d.profile + '/') : '';
-  $('#tFollowing').value = d.following;
-  $('#tFollowers').value = d.followers;
+  $('#tFollowing').value = d.following || '';
+  $('#tFollowers').value = d.followers || '';
   $('#tCarFollowing').value = d.carFollowing || '';
-  state.cars = d.cars;
+  state.cars = d.cars || [];
   if (d.deep && Object.keys(d.deep).length) state.deep = Object.assign({}, state.deep || {}, d.deep);
   state.deepMeta = { remainingDeepCount: d.remainingDeepCount || 0, deepNewChecked: d.deepNewChecked || 0 };
   renderCars(); updateCounts(); save(); compute();
@@ -897,9 +898,12 @@ function applyData(d) {
 async function handleFile(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch (e) { toast('Это не JSON-файл'); return; }
-  if (!data.following && !data.cars) { toast('В файле нет списков подписок'); return; }
-  applyData(ingestNew(data));
-  toast('Данные загружены: ' + file.name);
+  if (!data.following && !data.carFollowing && !data.cars) { toast('В файле нет списков подписок'); return; }
+  try {
+    hideWaiting(true);
+    applyData(ingestNew(data));
+    toast('Данные загружены: ' + file.name);
+  } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
 }
 $('#file').addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
 const drop = $('#drop');
@@ -1150,18 +1154,18 @@ $('#computeBtn').onclick = compute;
 /* ============ ТРЕКЕР ИЗМЕНЕНИЙ (diff с прошлой проверки) ============ */
 function ingestNew(data) {
   const norm = normalizeImport(data);
-  let prev = null;
-  try { prev = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || 'null'); } catch (e) { prev = null; }
-  if (prev && prev.profile && norm.profile && String(prev.profile).toLowerCase() === String(norm.profile).toLowerCase()) {
-    renderDiff(buildDiff(prev, norm), prev);
-  }
   const snap = {
     profile: norm.profile, ts: Date.now(),
     following: parseLines(norm.following),
     followers: parseLines(norm.followers),
     carFollowing: parseCarLines(norm.carFollowing),
-    cars: norm.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data) }))
+    cars: (norm.cars || []).map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data) }))
   };
+  let prev = null;
+  try { prev = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || 'null'); } catch (e) { prev = null; }
+  if (prev && prev.profile && norm.profile && String(prev.profile).toLowerCase() === String(norm.profile).toLowerCase()) {
+    try { renderDiff(buildDiff(prev, snap), prev); } catch (err) { console.error(err); }
+  }
   try { localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snap)); } catch (e) {}
   return norm;
 }
@@ -1222,19 +1226,23 @@ try {
     const p = JSON.parse(raw);
     if (p && typeof p === 'object' && (p.following || p.carFollowing || p.cars)) {
       try { if (window.opener) window.opener.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
-      hideWaiting(true);
-      applyData(ingestNew(p));
-      toast('Данные получены из закладки — отчёт построен');
+      try {
+        hideWaiting(true);
+        applyData(ingestNew(p));
+        toast('Данные получены из закладки — отчёт построен');
+      } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
     }
   }
-} catch (e) {}
+} catch (e) { console.error(e); alert('Ошибка построения отчёта: ' + (e && e.message ? e.message : e)); }
 window.addEventListener('message', e => {
   const p = e.data && e.data.type === 'D2_MUTUALS_DATA' ? e.data.payload : null;
   if (!p || typeof p !== 'object' || (!p.following && !p.carFollowing && !p.cars)) return;
   try { if (e.source) e.source.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
-  hideWaiting(true);
-  applyData(ingestNew(p));
-  toast('Данные получены из закладки — отчёт построен');
+  try {
+    hideWaiting(true);
+    applyData(ingestNew(p));
+    toast('Данные получены из закладки — отчёт построен');
+  } catch (err) { console.error(err); alert('Ошибка построения отчёта: ' + (err && err.message ? err.message : err)); }
 });
 
 /* ============ ЭКРАН ОЖИДАНИЯ (#waiting) ============ */
