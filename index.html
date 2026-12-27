@@ -453,7 +453,7 @@ const COLLECTOR_BODY = `(async () => {
       const DEEP_TTL = 14 * 24 * 3600 * 1000;
       let deepCache = {};
       try { deepCache = JSON.parse(localStorage.getItem(DEEP_KEY) || '{}'); } catch (e) {}
-      const saveDeep = () => { try { localStorage.setItem(DEEP_KEY, JSON.stringify(deepCache)); } catch (e) {} };
+      const saveDeep = () => { try { localStorage.setItem(DEEP_KEY, JSON.stringify(deepCache)); } catch (e) { console.warn('[D2 Deep] сохранение кэша не удалось:', e); } };
       const MON = { 'января': 0, 'февраля': 1, 'марта': 2, 'апреля': 3, 'мая': 4, 'июня': 5, 'июля': 6, 'августа': 7, 'сентября': 8, 'октября': 9, 'ноября': 10, 'декабря': 11 };
       const relToMonths = s => {
         s = String(s || '').toLowerCase().trim();
@@ -478,7 +478,7 @@ const COLLECTOR_BODY = `(async () => {
         }
         return null;
       };
-      const keyOfUrl = u => String(u || '').toLowerCase().replace(/\\/+$/, '');
+      const keyOfUrl = u => String(u || '').toLowerCase().replace(/[?#].*$/, '').replace(/\\/+$/, '');
       const NEW_LIMIT = 150;
       let newCount = 0, limitReached = false, cacheHits = 0;
       result.remainingDeepCount = 0;
@@ -515,8 +515,11 @@ const COLLECTOR_BODY = `(async () => {
       stopBtn.onclick = () => { stopFlag = true; say('Останавливаю глубокий анализ — готовлю отчёт из собранного...'); };
       badgeBtns.appendChild(stopBtn);
       phaseTag = '[Этап 2/2: Глубокий анализ]';
-      say('Проверяю ' + order.length + ' подписок на машины (не-взаимные — первыми)...');
-      let checked = 0;
+      const isFresh = cd => cd && Date.now() - (cd.checkedAt || 0) <= DEEP_TTL;
+      let preCached = 0;
+      order.forEach(it => { const u = keyOfUrl(carFollow[it.i].split(' | ')[3] || ''); if (isFresh(deepCache[u])) preCached++; });
+      say('Проверяю ' + order.length + ' подписок на машины (не-взаимные — первыми). В кэше: ' + preCached + ' · Новых к проверке: ' + (order.length - preCached) + ' (лимит ' + NEW_LIMIT + ').');
+      let checked = 0, cachedCount = 0;
       for (const it of order) {
         if (stopFlag) break;
         if (newCount >= NEW_LIMIT) { limitReached = true; break; }
@@ -529,8 +532,8 @@ const COLLECTOR_BODY = `(async () => {
         const rec = result.deep[ownKey];
         if (rec.cars[carUrl] === undefined) {
           let cd = deepCache[carUrl];
-          const fresh = cd && Date.now() - (cd.checkedAt || 0) <= DEEP_TTL;
-          if (fresh) cacheHits++;
+          const fresh = isFresh(cd);
+          if (fresh) { cacheHits++; cachedCount++; }
           if (!fresh) {
             try {
               const html = await deepFetch('https://www.drive2.ru' + carUrl);
@@ -557,7 +560,6 @@ const COLLECTOR_BODY = `(async () => {
               deepCache[carUrl] = cd;
               saveDeep();
               newCount++;
-              say('Проверено: ' + newCount + ' / ' + NEW_LIMIT + ' новых (всего в списке: ' + order.length + ')...');
             } catch (e) {
               if (stopFlag) break;
               cd = null;
@@ -587,6 +589,7 @@ const COLLECTOR_BODY = `(async () => {
           if (od) { rec.visitMonthsAgo = od.visitMonthsAgo; rec.checkedAt = Math.max(rec.checkedAt, od.checkedAt || 0); }
         }
         checked++;
+        say('В кэше: ' + cachedCount + ' · Новых: ' + newCount + ' / ' + NEW_LIMIT + ' (осталось: ' + Math.max(0, order.length - checked) + ')');
       }
       stopBtn.remove();
       result.deepNewChecked = newCount;
