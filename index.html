@@ -83,6 +83,26 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
 </style>
+<!-- Yandex.Metrika counter -->
+<script type="text/javascript">
+  (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+  m[i].l=1*new Date();
+  for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+  k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})
+  (window, document, "script", "https://mc.yandex.ru/metrika/tag.js?id=116004453", "ym");
+  ym(116004453, "init", {
+    ssr: true,
+    webvisor: true,
+    clickmap: true,
+    ecommerce: "dataLayer",
+    referrer: document.referrer,
+    url: location.href,
+    accurateTrackBounce: true,
+    trackLinks: true
+  });
+</script>
+<noscript><div><img src="https://mc.yandex.ru/watch/116004453" style="position:absolute; left:-9999px;" alt=""></div></noscript>
+<!-- /Yandex.Metrika counter -->
 </head>
 <body>
 <div class="wrap">
@@ -440,7 +460,11 @@ const COLLECTOR_BODY = `(async () => {
 const COLLECTOR = COLLECTOR_BODY.replace('__APP_URL__', (window.location.origin + window.location.pathname).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
 $('#bm').href = 'javascript:' + encodeURIComponent(COLLECTOR);
 $('#bmCode').textContent = 'javascript:' + encodeURIComponent(COLLECTOR);
+function trackGoal(goalName) {
+  try { if (typeof window.ym === 'function') window.ym(116004453, 'reachGoal', goalName); } catch (e) {}
+}
 function copyBmCode(btn) {
+  trackGoal('copy_bookmarklet');
   navigator.clipboard.writeText('javascript:' + encodeURIComponent(COLLECTOR)).then(() => {
     toast('Код закладки скопирован');
     const old = btn.textContent;
@@ -450,6 +474,11 @@ function copyBmCode(btn) {
 }
 $('#bmCopy').onclick = e => copyBmCode(e.currentTarget);
 $('#bmCopyPhone').onclick = e => copyBmCode(e.currentTarget);
+const bmEl = $('#bm');
+if (bmEl) {
+  bmEl.addEventListener('click', e => { e.preventDefault(); trackGoal('drag_bookmarklet'); });
+  bmEl.addEventListener('dragstart', () => trackGoal('drag_bookmarklet'));
+}
 
 /* ============ СОСТОЯНИЕ ============ */
 let state = { profile: '', following: '', followers: '', carFollowing: '', cars: [] };
@@ -708,6 +737,7 @@ function compute() {
   cars.forEach(c => parseLines(c.data).forEach(x => { const k = keyOf(x); if (revCars.has(k) && !revCarInfo.find(v => v.k === k)) revCarInfo.push({ k, n: x.n, h: x.h || k, mine: revCars.get(k) }); }));
   const revProf = followers.filter(f => { const k = keyOf(f); return !allKeys.has(k) && !revCars.has(k); });
   renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf });
+  trackGoal('report_loaded');
 }
 /* ============ ОТМЕТКИ, ПОИСК, ФИЛЬТРЫ ============ */
 const MARKS_KEY = 'd2m-marks-v1';
@@ -951,6 +981,8 @@ document.addEventListener('click', e => {
   if (ct !== null) { carFilter = ct || null; renderCarTabs(); if (lastReport) renderReport(lastReport); return; }
   const dsec = e.target.closest ? e.target.closest('details[data-sec]') : null;
   if (dsec) openSecs[dsec.getAttribute('data-sec')] = dsec.hasAttribute('open');
+  const sb = e.target.closest ? e.target.closest('a.support-btn') : null;
+  if (sb) trackGoal('donate_click');
 });
 $('#searchBox').addEventListener('input', e => { searchFilter = e.target.value; if (lastReport) renderReport(lastReport); });
 
