@@ -71,6 +71,14 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
 .bmrow .bm{margin:0}
 .bmrow button{margin:0}
 .note{background:#141821;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);margin:12px 0 0}
+.spinner{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:d2spin .9s linear infinite;margin:6px auto 2px}
+@keyframes d2spin{to{transform:rotate(360deg)}}
+#waitCard{text-align:left}
+#waitCard a{color:var(--accent)}
+.support{padding:14px 16px}
+.support-btn{display:inline-block;background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:9px 16px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
+.support-btn:hover{border-color:var(--accent2)}
+.support-report{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .steps a{color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2130;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
@@ -113,7 +121,12 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
   </details>
 </section>
 
-
+<section class="card hidden" id="waitCard">
+  <div class="spinner"></div>
+  <p style="margin:10px 0 4px"><b>Идёт сбор списков на Drive2…</b></p>
+  <p class="small" style="margin:0">Не закрывайте эту вкладку — отчёт появится здесь автоматически после завершения.</p>
+  <p class="small" style="margin:10px 0 0"><a href="#" id="waitExit">Открыть форму вручную</a></p>
+</section>
 
 <div class="hidden" id="diffBox"></div>
 <div class="hidden" id="resultTools">
@@ -163,6 +176,10 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:var(--muted
     </details>
   </details>
 </section>
+<section class="card support">
+  <p class="small" style="margin:0 0 10px">☕ Сервис бесплатный и работает без серверов. Если скрипт помог навести порядок в подписках — можно угостить автора кофе.</p>
+  <a class="support-btn" href="https://pay.cloudtips.ru/p/5f072f19" target="_blank" rel="noopener">Поддержать проект</a>
+</section>
 </div>
 <div id="toast"></div>
 
@@ -205,8 +222,9 @@ const COLLECTOR_BODY = `(async () => {
     const PROGRESS_KEY = 'd2_mutuals_progress_' + nick.toLowerCase();
     window.addEventListener('beforeunload', handleBeforeUnload);
     say('Открываю вкладку с приложением...');
-    win = window.open(APP_URL, '_blank');
-    if (!win) say('Браузер заблокировал новую вкладку — кнопка «Открыть результат» появится после сбора.');
+    win = window.open(APP_URL + '#waiting', '_blank');
+    try { window.focus(); } catch (e) {}
+    if (!win) say('Браузер заблокировал новую вкладку — кнопка «Открыть готовый отчёт» появится после сбора.');
     const parseHtmlDoc = (html, mode) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const more = doc.querySelector('[data-action="subscribe.more"]');
@@ -365,13 +383,13 @@ const COLLECTOR_BODY = `(async () => {
     const fallbackOpen = () => {
       say('Не удалось передать данные автоматически.');
       const hint = document.createElement('div');
-      hint.textContent = 'Нажми «Открыть результат» и передай данные, либо скачай JSON-файл.';
+      hint.textContent = 'Нажми кнопку ниже, чтобы открыть вкладку с готовым отчётом, либо скачай JSON-файл.';
       badge.appendChild(hint);
       const bo = document.createElement('button');
-      bo.textContent = 'Открыть результат';
-      bo.style.cssText = 'margin-top:10px;font:13px monospace;padding:6px 14px;display:block';
+      bo.textContent = '📊 Открыть готовый отчёт';
+      bo.style.cssText = 'margin-top:10px;font:14px system-ui;padding:10px 18px;display:block;background:#4da3ff;color:#08243f;border:0;border-radius:8px;font-weight:700;cursor:pointer';
       bo.onclick = () => {
-        const w2 = window.open(APP_URL, '_blank');
+        const w2 = window.open(APP_URL + '#waiting', '_blank');
         if (w2) { win = w2; startDup(); }
         else say('Вкладку снова заблокировал браузер — разреши всплывающие окна для drive2.ru.');
       };
@@ -698,7 +716,7 @@ const openSecs = {}, expandedSecs = {};
 const prettyCar = s => {
   let t = String(s || '').trim();
   const m = t.match(/\/r\/([^/]+)\/([^/]+)/);
-  if (m) t = (m[1] + ' ' + m[2]).replace(/_/g, ' ');
+  if (m) t = (m[1] + ' ' + m[2]).replace(/_/g, ' ').split(/\s+/).map(w => /^[0-9]/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   return t || 'без названия';
 };
 const markKey = x => linkOf(x);
@@ -713,7 +731,7 @@ function renderCarTabs() {
   if (!host) return;
   const cars = state.cars.filter(c => parseLines(c.data).length);
   if (cars.length < 2) { host.innerHTML = ''; return; }
-  const nm = c => c.name || prettyCar(c.url);
+  const nm = c => (c.name && c.name.indexOf('/r/') !== 0) ? c.name : prettyCar(c.url);
   host.innerHTML = '<button class="ctab' + (!carFilter ? ' on' : '') + '" data-cartab="">Все машины</button>' +
     cars.map(c => '<button class="ctab' + (carFilter === nm(c) ? ' on' : '') + '" data-cartab="' + esc(nm(c)) + '">' + esc(nm(c)) + '</button>').join('');
 }
@@ -760,20 +778,23 @@ function renderReport(r) {
   };
   const lim = (id, arr, fn) => (arr.length <= 20 || expandedSecs[id]) ? fn(arr) : fn(arr.slice(0, 20)) + '<button class="showall" data-expand="' + id + '">Показать всех (' + arr.length + ')</button>';
   const parts = [];
-  parts.push(sec('s2', true, '1. Нет взаимности по машинам (вы читаете авто, вас — нет) — ' + s2.length, carChips(s2)));
-  parts.push(sec('s5', true, '2. Нет взаимности по аккаунтам (вы подписаны на профиль, вас — нет) — ' + s5.length, chips(s5)));
-  parts.push(sec('s4', r.s4a.length + r.s4b.length > 0, '3. Смешанная взаимность — ' + (s4a.length + s4b.length), (s4a.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его авто — он читает ваш профиль (' + s4a.length + '):</p>' + carChips(s4a) : '') + (s4b.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его профиль — он читает ваши авто (' + s4b.length + '):</p>' + carChips(s4b) : '')));
-  parts.push(sec('s1', false, '4. Взаимность по машинам (Авто ↔ Авто) — ' + s1.length, lim('s1', s1, carChips)));
-  parts.push(sec('s3', false, '5. Взаимность по аккаунтам (Профиль ↔ Профиль) — ' + s3.length, lim('s3', s3, chips)));
-  parts.push(sec('s6', false, '6. Обратный список: читают вас, а вы их — нет — ' + (s6a.length + s6b.length), (s6a.length ? '<p class="small" style="margin:8px 0 2px">Читают ваши машины (' + s6a.length + '):</p>' + lim('s6a', s6a, carChips) : '') + (s6b.length ? '<p class="small" style="margin:8px 0 2px">Подписаны только на профиль (' + s6b.length + '):</p>' + lim('s6b', s6b, chips) : '')));
+  parts.push(sec('s2', true, 'Нет взаимности по машинам (вы читаете авто, вас — нет) — ' + s2.length, carChips(s2)));
+  parts.push(sec('s5', true, 'Нет взаимности по аккаунтам (вы подписаны на профиль, вас — нет) — ' + s5.length, chips(s5)));
+  parts.push(sec('s4', r.s4a.length + r.s4b.length > 0, 'Смешанная взаимность — ' + (s4a.length + s4b.length), (s4a.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его авто — он читает ваш профиль (' + s4a.length + '):</p>' + carChips(s4a) : '') + (s4b.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его профиль — он читает ваши авто (' + s4b.length + '):</p>' + carChips(s4b) : '')));
+  parts.push(sec('s1', false, 'Взаимность по машинам — ' + s1.length, lim('s1', s1, carChips)));
+  parts.push(sec('s3', false, 'Взаимность по аккаунтам — ' + s3.length, lim('s3', s3, chips)));
+  parts.push(sec('s6', false, 'Обратный список: читают вас, а вы их — нет — ' + (s6a.length + s6b.length), (s6a.length ? '<p class="small" style="margin:8px 0 2px">Читают ваши машины (' + s6a.length + '):</p>' + lim('s6a', s6a, carChips) : '') + (s6b.length ? '<p class="small" style="margin:8px 0 2px">Подписаны только на профиль (' + s6b.length + '):</p>' + lim('s6b', s6b, chips) : '')));
   const shown = parts.filter(Boolean);
   html += shown.length ? shown.join('') : '<p class="small">Под текущие фильтры ничего не попало.</p>';
+  html += '<div class="support-report"><p class="small" style="margin:0 0 8px">☕ Сервис бесплатный и работает без серверов. Если скрипт помог навести порядок в подписках — можно угостить автора кофе.</p><a class="support-btn" href="https://pay.cloudtips.ru/p/5f072f19" target="_blank" rel="noopener">Поддержать проект</a></div>';
   box.innerHTML = html;
   if (wasHidden) box.scrollIntoView({ behavior: 'smooth' });
   if (!reportShownOnce) {
     reportShownOnce = true;
     const cc = $('#collectCard');
     if (cc) cc.removeAttribute('open');
+    const fb = $('#fallbackBox');
+    if (fb) fb.removeAttribute('open');
   }
 }
 window.compute = compute;
@@ -856,9 +877,32 @@ window.addEventListener('message', e => {
   const p = e.data && e.data.type === 'D2_MUTUALS_DATA' ? e.data.payload : null;
   if (!p || typeof p !== 'object' || (!p.following && !p.carFollowing && !p.cars)) return;
   try { if (e.source) e.source.postMessage({ type: 'D2_DATA_RECEIVED' }, '*'); } catch (err) {}
+  hideWaiting(true);
   applyData(ingestNew(p));
   toast('Данные получены из закладки — отчёт построен');
 });
+
+/* ============ ЭКРАН ОЖИДАНИЯ (#waiting) ============ */
+function hideWaiting(clearHash) {
+  const wc = $('#waitCard');
+  if (!wc || wc.classList.contains('hidden')) return;
+  wc.classList.add('hidden');
+  const cs = $('#collectCard');
+  if (cs) cs.closest('.card').classList.remove('hidden');
+  const fb = $('#fallback');
+  if (fb) fb.classList.remove('hidden');
+  try { if (clearHash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
+if (location.hash === '#waiting') {
+  const wc = $('#waitCard');
+  if (wc) wc.classList.remove('hidden');
+  const cs = $('#collectCard');
+  if (cs) cs.closest('.card').classList.add('hidden');
+  const fb = $('#fallback');
+  if (fb) fb.classList.add('hidden');
+}
+const waitExit = $('#waitExit');
+if (waitExit) waitExit.onclick = e => { e.preventDefault(); hideWaiting(true); };
 
 /* ============ ПОИСК, ОТМЕТКИ, ТАБЫ МАШИН (обработчики) ============ */
 document.addEventListener('click', e => {
