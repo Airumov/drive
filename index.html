@@ -141,7 +141,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
       <ol class="steps">
         <li><span class="stepnum">1</span><span>Один раз: перетащи кнопку ниже в панель закладок (или правый клик по ней → «Добавить в закладки»). Код закладки построен под адрес этого приложения.</span></li>
         <li><span class="stepnum">2</span><span>Открой страницу <b>своего</b> профиля: <a href="https://drive2.ru" target="_blank" rel="noopener">drive2.ru</a>/users/ТВОЙ_НИК/</span></li>
-        <li><span class="stepnum">3</span><span>Нажми на закладку на странице своего профиля — в бейдже выбери обычный или глубокий режим. Прогресс виден прямо в бейдже; в конце появится кнопка «📊 Открыть готовый отчёт» — отчёт откроется с данными внутри ссылки.</span></li>
+        <li><span class="stepnum">3</span><span>Нажми на закладку на странице своего профиля — в бейдже выбери режим. По умолчанию подписчики собираются только по актуальным машинам гаража — отметь «Учитывать бывшие машины», если нужны и они. Прогресс виден прямо в бейдже; в конце появится кнопка «📊 Открыть готовый отчёт» — отчёт откроется с данными внутри ссылки.</span></li>
       </ol>
       <div class="bmrow">
         <a id="bm" class="bm" href="#">🔖 Drive2: собрать списки</a>
@@ -154,7 +154,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
       <ol class="steps">
         <li><span class="stepnum">1</span><span>Нажми кнопку ниже — код закладки попадёт в буфер обмена.</span></li>
         <li><span class="stepnum">2</span><span>Создай в браузере любую закладку (например, на drive2.ru), назови её коротко — <b>d2</b> — и замени её адрес на скопированный код.</span></li>
-        <li><span class="stepnum">3</span><span>На странице своего профиля Drive2 начни вводить <b>d2</b> в адресную строку и выбери закладку из подсказок — в бейдже выбери режим; в конце нажми большую кнопку «📊 Открыть готовый отчёт».</span></li>
+        <li><span class="stepnum">3</span><span>На странице своего профиля Drive2 начни вводить <b>d2</b> в адресную строку и выбери закладку из подсказок — в бейдже выбери режим; по умолчанию бывшие машины не собираются — отметь «Учитывать бывшие машины», если нужны и они; в конце нажми большую кнопку «📊 Открыть готовый отчёт».</span></li>
       </ol>
       <p style="margin:14px 0 0"><button id="bmCopyPhone">📋 Скопировать код закладки</button></p>
       <div class="note">Нюанс: в Chrome на Android запуск JS-закладок из адресной строки может блокироваться браузером. Лучше использовать Яндекс.Браузер, Firefox, Safari или ПК.</div>
@@ -262,6 +262,7 @@ const COLLECTOR_BODY = `(async () => {
     const nick = (location.pathname.match(/^\\/users\\/([^\\/?#]+)/) || [])[1];
     if (!nick) throw new Error('Открой страницу СВОЕГО профиля: drive2.ru/users/НИК/');
     const PROGRESS_KEY = 'd2_mutuals_progress_' + nick.toLowerCase();
+    let INCLUDE_FORMER = false;
     const DEEP_MODE = await new Promise(resolve => {
       const pickTitle = document.createElement('div');
       pickTitle.textContent = 'Что собрать?';
@@ -271,7 +272,7 @@ const COLLECTOR_BODY = `(async () => {
       fastBtn.textContent = '⚡ Обычный сбор (быстро)';
       fastBtn.style.cssText = 'margin-top:8px;font:13px system-ui;padding:8px 12px;display:block;width:100%;background:#4da3ff;color:#08243f;border:0;border-radius:8px;font-weight:700;cursor:pointer';
       const fastDesc = document.createElement('div');
-      fastDesc.textContent = 'Взаимность и бывшие авто — 15–30 сек.';
+      fastDesc.textContent = 'Взаимность по машинам гаража — 15–30 сек.';
       fastDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
       const deepBtn = document.createElement('button');
       deepBtn.textContent = '🔍 Глубокий анализ (активность и БЖ)';
@@ -282,13 +283,23 @@ const COLLECTOR_BODY = `(async () => {
       const cdEl = document.createElement('div');
       cdEl.textContent = 'Автозапуск обычного сбора через 20 сек...';
       cdEl.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:8px';
-      badgeBtns.appendChild(fastBtn); badgeBtns.appendChild(fastDesc); badgeBtns.appendChild(deepBtn); badgeBtns.appendChild(deepDesc); badgeBtns.appendChild(cdEl);
+      const formerBox = document.createElement('input');
+      formerBox.type = 'checkbox';
+      formerBox.style.cssText = 'width:15px;height:15px;margin:0;accent-color:#4da3ff;cursor:pointer';
+      const formerLbl = document.createElement('label');
+      formerLbl.style.cssText = 'display:flex;align-items:center;gap:7px;margin-top:10px;font:12px system-ui;color:#c8d0dc;cursor:pointer;user-select:none';
+      formerLbl.appendChild(formerBox);
+      const formerTxt = document.createElement('span');
+      formerTxt.textContent = 'Учитывать бывшие машины';
+      formerLbl.appendChild(formerTxt);
+      badgeBtns.appendChild(fastBtn); badgeBtns.appendChild(fastDesc); badgeBtns.appendChild(deepBtn); badgeBtns.appendChild(deepDesc); badgeBtns.appendChild(formerLbl); badgeBtns.appendChild(cdEl);
       let left = 20, timer = null, done = false;
       const pick = deep => {
         if (done) return;
         done = true;
         if (timer) clearInterval(timer);
-        fastBtn.remove(); fastDesc.remove(); deepBtn.remove(); deepDesc.remove(); cdEl.remove();
+        INCLUDE_FORMER = !!(formerBox && formerBox.checked);
+        fastBtn.remove(); fastDesc.remove(); deepBtn.remove(); deepDesc.remove(); formerLbl.remove(); cdEl.remove();
         resolve(deep);
       };
       fastBtn.onclick = () => pick(false);
@@ -415,7 +426,7 @@ const COLLECTOR_BODY = `(async () => {
     let followers = progress && progress.followers ? progress.followers : null;
     let carFollow = progress && progress.carFollow ? progress.carFollow : null;
     let carLinks = progress && progress.carLinks ? progress.carLinks : null;
-    const carsDone = progress && progress.cars ? progress.cars : [];
+        const carsDone = progress && progress.cars ? progress.cars : [];
     say('Профиль: ' + nick);
     const snapshot = () => saveProgress({ t: Date.now(), following: following, followers: followers, carFollow: carFollow, carLinks: carLinks, cars: carsDone });
     if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); }
@@ -433,11 +444,23 @@ const COLLECTOR_BODY = `(async () => {
         const idm = h.match(/\\/(\\d{6,})\\/?$/);
         if (!idm || seen.has(idm[1])) return;
         seen.add(idm[1]);
-        carLinks.push({ url: h, name: (a.getAttribute('title') || a.textContent || '').trim() || h });
+        const former = a.getAttribute('data-ym-target') === 'user2oldcar' || !!(a.closest && a.closest('[id="formercars"]'));
+        carLinks.push({ url: h, name: (a.getAttribute('title') || a.textContent || '').trim() || h, former: !!former });
       });
       snapshot();
     }
-    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: carsDone, deepMode: !!DEEP_MODE, deepCacheHits: 0 };
+    if (!INCLUDE_FORMER) {
+      const formKey = c => String(c.url || '').toLowerCase().replace(/[?#].*$/, '').replace(/\\/+$/, '');
+      const formerSet = new Set(carLinks.filter(c => c.former).map(formKey));
+      if (formerSet.size) {
+        const beforeN = carLinks.length;
+        carLinks = carLinks.filter(c => !formerSet.has(formKey(c)));
+        const beforeCars = carsDone.length;
+        for (let j = carsDone.length - 1; j >= 0; j--) { if (formerSet.has(formKey(carsDone[j]))) carsDone.splice(j, 1); }
+        say('Бывшие машины пропущены: ' + (beforeN - carLinks.length) + ' — их подписчики не собираются' + (beforeCars - carsDone.length ? ', списки из прошлых проходов сняты: ' + (beforeCars - carsDone.length) : '') + '.');
+      }
+    }
+    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: carsDone, deepMode: !!DEEP_MODE, includeFormer: !!INCLUDE_FORMER, deepCacheHits: 0 };
     for (const c of carLinks.slice(carsDone.length)) {
       await wait(600);
       try {
