@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.23beta (SCRIPT_BUILD = 23)
+   Drive2 Mutuals — collector.js v0.25beta (SCRIPT_BUILD = 25)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.23beta';
-const SCRIPT_VERSION = '0.23beta';
-const SCRIPT_BUILD = 23;
+window.__d2CollectorVersion = '0.25beta';
+const SCRIPT_VERSION = '0.25beta';
+const SCRIPT_BUILD = 25;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -171,7 +171,7 @@ window.__d2StartCollector = async () => {
     badgeBtns.appendChild(etlEl);
     const fmtRemain = sec => {
       sec = Math.max(0, Math.round(sec));
-      if (sec >= 60) { const m = Math.floor(sec / 60); let s = Math.round((sec % 60) / 10) * 10; if (s >= 60) { m++; s = 0; } return '~' + m + ' мин' + (s ? ' ' + s + ' сек' : ''); }
+      if (sec >= 60) { let m = Math.floor(sec / 60); let s = Math.round((sec % 60) / 10) * 10; if (s >= 60) { m++; s = 0; } return '~' + m + ' мин' + (s ? ' ' + s + ' сек' : ''); }
       return '~' + Math.max(5, Math.round(sec / 5) * 5) + ' сек';
     };
     const setEtl = t => { if (etlEl) etlEl.textContent = t || ''; };
@@ -222,6 +222,8 @@ window.__d2StartCollector = async () => {
       const mShort = mFull ? null : t.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
       const m = mFull || mShort;
       if (!m || ROLE_RE.test(m[0])) return '';
+      /* «Был(и) в плюсе» — статистика плюсов в профиле Drive2, а не статус визита: игнорируем */
+      if (/был[аи]?\s+в плюсе/i.test(m[0])) return '';
       const rest = mFull ? mFull[1] : String(m[0]).replace(/^Был[аи]?\s+/i, '');
       if (relToMonths(rest) == null) return '';
       return m[0].replace(/\s+/g, ' ').trim();
@@ -538,8 +540,8 @@ window.__d2StartCollector = async () => {
               const isOn = /онлайн/i.test(txt2);
               const vmFull = txt2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
               const vmShortRaw = vmFull ? null : txt2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
-              /* «был водителем/владельцем» — история авто, не статус визита */
-              const vmShort = vmShortRaw && !ROLE_RE.test(vmShortRaw[0]) ? vmShortRaw : null;
+              /* «был водителем/владельцем» — история авто, «был(и) в плюсе» — статистика плюсов: не статус визита */
+              const vmShort = vmShortRaw && !ROLE_RE.test(vmShortRaw[0]) && !/был[аи]?\s+в плюсе/i.test(vmShortRaw[0]) ? vmShortRaw : null;
               const vmRaw = isOn ? 'Онлайн' : (vmFull ? vmFull[0].replace(/\s+/g, ' ').trim() : (vmShort ? vmShort[0].replace(/\s+/g, ' ').trim() : ''));
               const od2 = { checkedAt: Date.now(), visitMonthsAgo: isOn ? 0 : (vmFull ? relToMonths(vmFull[1]) : (vmShort ? relToMonths(vmShort[1]) : null)), visitRaw: vmRaw || null };
               if (!vmRaw) logDebug('deep_visit_null', { url: ownKey, fragment: (txt2 || '').slice(0, 1500) });
