@@ -6,102 +6,116 @@
 <title>Drive2 Mutuals — проверка взаимности подписок</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#090b10">
+<meta name="theme-color" content="#f3f5f8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#090b10;--panel:rgba(19,23,32,.78);--line:rgba(255,255,255,.08);--line-top:rgba(255,255,255,.14);--text:#e6eaf2;--muted:#9aa4b2;--accent:#f59e0b;--accent-soft:rgba(245,158,11,.2);--accent2:#3b82f6;--ok:#34d399;--bad:#ff6b6b;--r-lg:20px;--r-md:14px;--r-btn:12px;--ease:cubic-bezier(.16,1,.3,1);--mono:'JetBrains Mono',ui-monospace,Consolas,monospace}
+:root{--bg:#f3f5f8;--panel:rgba(255,255,255,.82);--panel-2:rgba(255,255,255,.65);--line:rgba(15,23,42,.08);--line-top:rgba(255,255,255,.9);--text:#0f172a;--muted:#475569;--accent:#f59e0b;--accent-soft:rgba(245,158,11,.18);--accent2:#3b82f6;--ok:#10b981;--bad:#ef4444;--r-lg:22px;--r-md:14px;--r-btn:12px;--ease:cubic-bezier(.16,1,.3,1);--mono:'JetBrains Mono',ui-monospace,Consolas,monospace;--card-shadow:0 12px 32px -8px rgba(15,23,42,.08),0 2px 6px -1px rgba(15,23,42,.04)}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;color:var(--text);font:16px/1.55 'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background-color:var(--bg);background-image:radial-gradient(900px 420px at 18% -6%,rgba(245,158,11,.08),transparent 62%),radial-gradient(900px 460px at 86% -6%,rgba(59,130,246,.08),transparent 62%);background-repeat:no-repeat;background-attachment:fixed}
+body{margin:0;color:var(--text);font:16px/1.55 'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background-color:var(--bg);background-image:radial-gradient(circle at 50% 0%,rgba(245,158,11,.10),transparent 60%);background-repeat:no-repeat;background-attachment:fixed}
 html,body{min-height:100%}
 .wrap{max-width:760px;margin:0 auto;padding:20px 16px 44px}
-h1{font-size:clamp(26px,5vw,34px);font-weight:700;letter-spacing:-.02em;margin:14px 0 6px;background:linear-gradient(180deg,#ffffff,#cbd5e1);-webkit-background-clip:text;background-clip:text;color:transparent}
-@supports not ((-webkit-background-clip:text) or (background-clip:text)){h1{color:#fff;background:none}}
-.vbadge{display:inline-block;vertical-align:middle;margin-left:10px;font:500 11px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.04em;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+h1{font-size:clamp(26px,5vw,34px);font-weight:800;letter-spacing:-.02em;margin:14px 0 6px;color:#0f172a;background:none}
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){h1{color:#0f172a;background:none}}
+.vbadge{display:inline-block;vertical-align:middle;margin-left:10px;font:500 11px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.04em;color:#b45309;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:999px;padding:4px 10px;white-space:nowrap}
 h3{margin:18px 0 6px;font-size:15px}
 .sub{color:var(--muted);margin:0 0 22px;font-size:14.5px}
-.card{background:var(--panel);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);border-top-color:var(--line-top);border-radius:var(--r-lg);padding:18px 20px;margin-bottom:16px;box-shadow:0 10px 34px rgba(0,0,0,.35);animation:fadeSlideUp .55s var(--ease) both}
+.card{background:var(--panel);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.9);border-radius:var(--r-lg);padding:18px 20px;margin-bottom:16px;box-shadow:var(--card-shadow);animation:fadeSlideUp .55s var(--ease) both}
 .card h2{margin:0 0 10px;font-size:17px;font-weight:600}
 label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
-input,textarea{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:var(--r-md);color:var(--text);padding:10px 12px;font:14px/1.4 'Inter',system-ui,sans-serif;transition:border-color .2s var(--ease),box-shadow .2s var(--ease),background .2s var(--ease)}
+input,textarea{width:100%;background:rgba(255,255,255,.75);border:1px solid rgba(15,23,42,.1);border-radius:var(--r-md);color:var(--text);padding:10px 12px;font:14px/1.4 'Inter',system-ui,sans-serif;transition:border-color .2s var(--ease),box-shadow .2s var(--ease),background .2s var(--ease)}
 textarea{min-height:110px;resize:vertical;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12.5px}
-input:focus,textarea:focus{outline:none;border-color:rgba(245,158,11,.45);box-shadow:0 0 0 3px var(--accent-soft)}
-button{background:rgba(255,255,255,.05);color:var(--text);border:1px solid var(--line);border-radius:var(--r-btn);padding:9px 14px;font-weight:600;font-family:inherit;font-size:14px;cursor:pointer;margin:6px 8px 0 0;transition:all .2s var(--ease)}
-button:hover{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08)}
+input:focus,textarea:focus{outline:none;border-color:rgba(245,158,11,.55);box-shadow:0 0 0 3px var(--accent-soft)}
+button{background:var(--panel-2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--text);border:1px solid rgba(15,23,42,.08);border-radius:var(--r-btn);padding:9px 14px;font-weight:600;font-family:inherit;font-size:14px;cursor:pointer;margin:6px 8px 0 0;box-shadow:0 2px 6px -1px rgba(15,23,42,.05);transition:all .2s var(--ease)}
+button:hover{transform:translateY(-1px);border-color:rgba(15,23,42,.16);background:rgba(255,255,255,.9);box-shadow:0 6px 14px -4px rgba(15,23,42,.12)}
 button:active{transform:scale(.97)}
-button.ghost{background:transparent}
-button.ghost:hover{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.07)}
-button.danger{color:var(--bad);border-color:rgba(255,107,107,.3);background:rgba(255,107,107,.07)}
-button.danger:hover{border-color:var(--bad);background:rgba(255,107,107,.12)}
-button.warn{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#241a04;border:0}
-button.warn:hover{background:linear-gradient(135deg,#f59e0b,#d97706)}
+button.ghost{background:rgba(255,255,255,.65)}
+button.ghost:hover{border-color:rgba(245,158,11,.45);background:rgba(255,255,255,.92)}
+button.danger{color:var(--bad);border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.07)}
+button.danger:hover{border-color:var(--bad);background:rgba(239,68,68,.14)}
+button.warn{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#111827;border:0}
+button.warn:hover{box-shadow:0 10px 25px -4px rgba(245,158,11,.45);transform:translateY(-1px)}
 .small{font-size:13px;color:var(--muted)}
-.chip{display:inline-flex;align-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 7px;margin:4px 6px 0 0;font-size:13px;text-decoration:none;color:var(--text);max-width:100%;transition:all .2s var(--ease)}
-.chip:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.07)}
-.chip.none{border-color:rgba(255,107,107,.35)}
+.chip{display:inline-flex;align-items:center;background:#ffffff;border:1px solid rgba(15,23,42,.08);border-radius:999px;padding:4px 11px 4px 7px;margin:4px 6px 0 0;font-size:13px;text-decoration:none;color:var(--text);max-width:100%;box-shadow:0 1px 3px rgba(15,23,42,.05);transition:all .2s var(--ease)}
+.chip:hover{transform:translateY(-1px);border-color:rgba(245,158,11,.45);box-shadow:0 4px 10px -2px rgba(15,23,42,.12)}
+.chip.none{border-color:rgba(239,68,68,.35)}
 .chip.none b{color:var(--bad)}
-.chip.car{border-color:rgba(245,158,11,.3)}
+.chip.car{border-color:rgba(245,158,11,.35)}
 .hidden{display:none}
 .count{font-size:12px;color:var(--muted);margin-top:4px}
-#drop{border:1.5px dashed var(--line);border-radius:var(--r-md);padding:28px;text-align:center;transition:border-color .2s var(--ease),background .2s var(--ease)}
-#drop.over{border-color:var(--accent);background:rgba(245,158,11,.05)}
-.bm{display:inline-block;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#241a04;font-weight:700;padding:11px 18px;border-radius:var(--r-btn);text-decoration:none;cursor:grab;box-shadow:0 2px 12px rgba(245,158,11,.22);transition:all .2s var(--ease)}
-.bm:hover{box-shadow:0 8px 25px -4px rgba(245,158,11,.4);transform:translateY(-1px)}
+#drop{border:1.5px dashed rgba(15,23,42,.18);border-radius:var(--r-md);padding:28px;text-align:center;color:var(--muted);transition:border-color .2s var(--ease),background .2s var(--ease)}
+#drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.bm{display:inline-block;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#111827;font-weight:700;padding:11px 18px;border-radius:var(--r-btn);text-decoration:none;cursor:grab;box-shadow:0 2px 12px rgba(245,158,11,.28);transition:all .2s var(--ease)}
+.bm:hover{box-shadow:0 10px 25px -4px rgba(245,158,11,.45);transform:translateY(-1px)}
 details summary{cursor:pointer;color:var(--text)}
 details summary:hover{color:var(--accent)}
 .chip.done{opacity:.45;text-decoration:line-through;transition:opacity .45s var(--ease),all .2s var(--ease)}
-.chip b{font-weight:600;color:#fff}
+.chip b{font-weight:600;color:var(--text)}
 .chip .carinfo{font-size:12px;color:var(--muted)}
 .chip{max-width:100%}
-.markbtn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;margin-right:7px;color:var(--muted);font-weight:700;font-size:11px;cursor:pointer;user-select:none;background:rgba(255,255,255,.07);flex-shrink:0;transition:all .2s var(--ease)}
+.markbtn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;margin-right:7px;color:var(--muted);font-weight:700;font-size:11px;cursor:pointer;user-select:none;background:rgba(15,23,42,.06);flex-shrink:0;transition:all .2s var(--ease)}
 .markbtn:hover{color:#fff;background:var(--bad)}
-.chip.done .markbtn{color:var(--ok);background:rgba(52,211,153,.15)}
-#resultTools{margin:0 0 12px}
-#resultTools .toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#resultTools .toolrow input{flex:1;min-width:180px}
+.chip.done .markbtn{color:var(--ok);background:rgba(16,185,129,.15)}
+#resultTools{margin:0 0 12px;background:var(--panel);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.9);border-radius:var(--r-lg);padding:10px 12px;box-shadow:0 6px 18px -6px rgba(15,23,42,.08)}
+#resultTools .toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}
+#resultTools .toolrow input{flex:1;min-width:180px;background:rgba(255,255,255,.75)}
 .ctabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.ctab{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;margin:0;transition:all .2s var(--ease)}
-.ctab:hover{transform:translateY(-1px);color:var(--text)}
-.ctab.on{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.45);color:#fbbf24}
-.d2bar{height:10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);overflow:hidden;margin:10px 0 6px;max-width:520px}
+.ctab{background:rgba(255,255,255,.62);border:1px solid rgba(15,23,42,.07);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;margin:0;box-shadow:0 1px 3px rgba(15,23,42,.04);transition:all .2s var(--ease)}
+.ctab:hover{transform:translateY(-1px);color:var(--text);border-color:rgba(15,23,42,.16)}
+.ctab.on{background:linear-gradient(135deg,#fbbf24,#f59e0b);border-color:transparent;color:#111827;box-shadow:0 6px 16px -4px rgba(245,158,11,.5)}
+.d2bar{height:14px;border-radius:999px;background:rgba(15,23,42,.06);overflow:hidden;margin:12px 0 8px;max-width:520px}
 .d2bar>i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#34d399);border-radius:999px;position:relative;overflow:hidden;transition:width .8s var(--ease)}
-.d2bar>i::after{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:d2shine 2.4s var(--ease) infinite}
+.d2bar>i::after{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:d2shine 2.4s var(--ease) infinite}
 @keyframes d2shine{from{transform:translateX(-100%)}to{transform:translateX(280%)}}
-.d2pct{font-size:22px;font-weight:700;color:var(--ok)}
-#diffBox{background:var(--panel);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(52,211,153,.25);border-top-color:rgba(52,211,153,.35);border-radius:var(--r-lg);padding:14px 16px;margin:0 0 14px;font-size:14px;animation:fadeSlideUp .55s var(--ease) both}
-#diffBox h4{margin:0 0 8px;font-size:14px;color:var(--ok)}
+.d2pct{font-size:30px;font-weight:800;color:#059669}
+#diffBox{background:var(--panel);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(16,185,129,.3);border-radius:var(--r-lg);padding:14px 16px;margin:0 0 14px;font-size:14px;box-shadow:var(--card-shadow);animation:fadeSlideUp .55s var(--ease) both}
+#diffBox h4{margin:0 0 8px;font-size:14px;color:#059669}
 .diffrow{margin:6px 0;color:var(--muted)}
-.diffclose{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin-top:8px;transition:all .2s var(--ease)}
-.diffclose:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
-.showall{background:transparent;border:1px dashed var(--line);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin:4px 6px 0 0;transition:all .2s var(--ease)}
-.showall:hover{color:var(--text);border-color:rgba(255,255,255,.25)}
-pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui-monospace,Consolas,monospace;color:var(--muted);background:rgba(0,0,0,.32);border:1px solid var(--line);border-radius:var(--r-md);padding:12px}
-.car-card{background:rgba(255,255,255,.03)}
+.diffclose{background:rgba(255,255,255,.7);border:1px solid rgba(15,23,42,.08);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin-top:8px;transition:all .2s var(--ease)}
+.diffclose:hover{color:var(--text);border-color:rgba(15,23,42,.2)}
+.showall{background:rgba(255,255,255,.7);border:1px dashed rgba(15,23,42,.2);color:var(--muted);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;margin:4px 6px 0 0;transition:all .2s var(--ease)}
+.showall:hover{color:var(--text);border-color:rgba(15,23,42,.3)}
+pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui-monospace,Consolas,monospace;color:var(--muted);background:rgba(15,23,42,.04);border:1px solid rgba(15,23,42,.08);border-radius:var(--r-md);padding:12px}
+.car-card{background:rgba(255,255,255,.55)}
 .car-head{display:flex;gap:8px}
 .car-head input{flex:1}
 .steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:14px}
 .steps li{margin:0;display:flex;align-items:flex-start;gap:8px;color:var(--muted)}
 .steps li b{color:var(--text)}
-.stepnum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(245,158,11,.15);color:#fbbf24;font-weight:700;font-size:13px;flex-shrink:0;margin-top:1px}
+.stepnum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:#b45309;font-weight:700;font-size:13px;flex-shrink:0;margin-top:1px}
 [hidden]{display:none !important}
 .bmrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px}
 .bmrow .bm{margin:0}
 .bmrow button{margin:0}
-.note{background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);border-left:3px solid var(--accent2);border-radius:var(--r-md);padding:10px 12px;font-size:13px;color:var(--muted);margin:12px 0 0}
+.note{background:rgba(255,255,255,.7);border:1px solid rgba(15,23,42,.08);border-left:3px solid var(--accent2);border-radius:var(--r-md);padding:10px 12px;font-size:13px;color:var(--muted);margin:12px 0 0}
 @keyframes fadeSlideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 .support{padding:14px 16px}
-.support-btn{display:inline-block;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:var(--r-btn);padding:9px 16px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600;transition:all .2s var(--ease)}
-.support-btn:hover{border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.08);transform:translateY(-1px)}
+.support-btn{display:inline-block;background:rgba(255,255,255,.65);border:1px solid rgba(15,23,42,.08);border-radius:var(--r-btn);padding:9px 16px;color:var(--text);text-decoration:none;font-size:14px;font-weight:600;transition:all .2s var(--ease)}
+.support-btn:hover{border-color:rgba(245,158,11,.5);background:rgba(255,255,255,.92);transform:translateY(-1px)}
 .support-report{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.deepnote{background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.22);border-left:3px solid var(--accent2);border-radius:var(--r-md);padding:8px 12px;font-size:13px;color:var(--muted);margin:8px 0}
+.deepnote{background:rgba(255,255,255,.7);border:1px solid rgba(15,23,42,.08);border-left:3px solid var(--accent2);border-radius:var(--r-md);padding:8px 12px;font-size:13px;color:var(--muted);margin:8px 0}
+/* Плавные аккордеоны отчёта (v0.20beta): обёртка grid 0fr→1fr, внутренний контейнер overflow:hidden */
+.acc{background:rgba(255,255,255,.55);border:1px solid rgba(15,23,42,.08);border-radius:var(--r-md);margin-top:10px;overflow:hidden;box-shadow:0 1px 4px rgba(15,23,42,.04);transition:box-shadow .25s var(--ease)}
+.acc:hover{box-shadow:0 3px 12px -3px rgba(15,23,42,.09)}
+.acc-head{display:flex;align-items:center;gap:9px;width:100%;margin:0;background:transparent;border:0;padding:11px 14px;text-align:left;font-weight:600;font-size:14px;color:var(--text);cursor:pointer;box-shadow:none;border-radius:var(--r-md);transition:background .2s var(--ease)}
+.acc-head:hover{background:rgba(245,158,11,.08);transform:none;box-shadow:none;color:var(--text)}
+.acc-arrow{display:inline-block;color:var(--accent);font-size:11px;line-height:1;flex-shrink:0;transition:transform .25s ease}
+.acc.open .acc-arrow{transform:rotate(90deg)}
+.acc-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.16,1,.3,1),opacity .25s ease;opacity:0}
+.acc.open .acc-body{grid-template-rows:1fr;opacity:1}
+.acc-inner{overflow:hidden;min-height:0;padding:2px 14px 12px}
 #filterTags{margin-top:8px}
-.deepbadge{display:inline-block;font:11px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:5px;vertical-align:middle;white-space:nowrap}
-.steps a{color:#7cb8ff}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(28,33,48,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:9999;max-width:90vw}
+.deepbadge{display:inline-block;font:11px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted);background:rgba(15,23,42,.05);border:1px solid rgba(15,23,42,.1);border-radius:6px;padding:1px 6px;margin-left:5px;vertical-align:middle;white-space:nowrap}
+.steps a{color:#2563eb}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(15,23,42,.1);box-shadow:0 10px 30px -8px rgba(15,23,42,.2);color:var(--text);border-radius:999px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
 .count,.d2pct,.deepnote{font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 6px}
+.kpi{background:#ffffff;border:1px solid rgba(15,23,42,.08);border-radius:var(--r-md);padding:12px 14px;box-shadow:0 1px 4px rgba(15,23,42,.05)}
+.kpi b{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:var(--text)}
+.kpi span{font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
 </style>
 <!-- Yandex.Metrika counter -->
@@ -127,8 +141,16 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1>Drive2 Mutuals <span class="vbadge">v0.18beta · Local &amp; Private</span></h1>
+<h1>Drive2 Mutuals <span class="vbadge">v0.20beta · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
+
+<div class="card hidden" id="lastCard" style="padding:14px 16px">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <button class="warn" id="lastOpen" style="margin:0">📊 Открыть последний отчёт</button>
+    <span class="small" id="lastInfo"></span>
+    <button class="ghost" id="lastClear" title="Удалить сохранённый отчёт из памяти приложения">🗑</button>
+  </div>
+</div>
 
 <section class="card">
   <details id="collectCard" open>
@@ -141,36 +163,26 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
       <ol class="steps">
         <li><span class="stepnum">1</span><span>Один раз: перетащи кнопку ниже в панель закладок (или правый клик по ней → «Добавить в закладки»). Код закладки построен под адрес этого приложения; сама закладка — компактный загрузчик: при каждом запуске подтягивает свежий collector.js с сайта.</span></li>
         <li><span class="stepnum">2</span><span>Открой страницу <b>своего</b> профиля: <a href="https://drive2.ru" target="_blank" rel="noopener">drive2.ru</a>/users/ТВОЙ_НИК/</span></li>
-        <li><span class="stepnum">3</span><span>Нажми на закладку на странице своего профиля — в бейдже выбери режим. По умолчанию подписчики собираются только по актуальным машинам гаража — отметь «Учитывать бывшие машины», если нужны и они. Прогресс виден прямо в бейдже; в конце появится кнопка «📊 Открыть готовый отчёт» — отчёт откроется с данными внутри ссылки.</span></li>
+        <li><span class="stepnum">3</span><span>Нажми на закладку на странице своего профиля — в бейдже выбери режим. По умолчанию бывшие машины не собираются — отметь «Учитывать бывшие машины», если нужны и они; в конце нажми «📊 Открыть готовый отчёт».</span></li>
       </ol>
       <div class="bmrow">
         <a id="bm" class="bm" href="#">🔖 Drive2: собрать списки</a>
         <button class="ghost" id="bmCopy">Скопировать код закладки</button>
       </div>
-      <div class="note" style="margin-top:8px">✨ Закладка обновляется автоматически — перетаскивать её повторно после обновлений больше не нужно: закладка сама подгружает свежий collector.js с сайта.</div>
+      <div class="note" style="margin-top:8px">✨ Закладка обновляется автоматически — перетаскивать её повторно после обновлений не нужно: она сама подгружает свежий collector.js. Данные остаются только в этом приложении.</div>
       <details style="margin-top:10px"><summary class="small">Показать код закладки</summary><pre id="bmCode"></pre></details>
-      <div class="note">В конце сбора в бейдже появится большая кнопка «📊 Открыть готовый отчёт» — данные уже внутри ссылки, отчёт откроется даже если вкладку заблокировал браузер. Рядом есть «Скачать JSON». Данные остаются только в этом приложении.</div>
     </div>
     <div id="phonePane" hidden>
       <ol class="steps">
         <li><span class="stepnum">1</span><span>Нажми кнопку ниже — код закладки попадёт в буфер обмена.</span></li>
         <li><span class="stepnum">2</span><span>Создай в браузере любую закладку (например, на drive2.ru), назови её коротко — <b>d2</b> — и замени её адрес на скопированный код.</span></li>
-        <li><span class="stepnum">3</span><span>На странице своего профиля Drive2 начни вводить <b>d2</b> в адресную строку и выбери закладку из подсказок — в бейдже выбери режим; по умолчанию бывшие машины не собираются — отметь «Учитывать бывшие машины», если нужны и они; в конце нажми большую кнопку «📊 Открыть готовый отчёт».</span></li>
+        <li><span class="stepnum">3</span><span>На странице своего профиля начни вводить <b>d2</b> в адресную строку и выбери закладку из подсказок. В бейдже выбери режим, отметь «Учитывать бывшие машины», если нужны и они, и в конце нажми «📊 Открыть готовый отчёт».</span></li>
       </ol>
       <p style="margin:14px 0 0"><button id="bmCopyPhone">📋 Скопировать код закладки</button></p>
-      <div class="note" style="margin-top:8px">✨ Закладка обновляется автоматически — создавать её повторно после обновлений не нужно.</div>
-      <div class="note">Нюанс: в Chrome на Android запуск JS-закладок из адресной строки может блокироваться браузером. Лучше использовать Яндекс.Браузер, Firefox, Safari или ПК.</div>
+      <div class="note" style="margin-top:8px">✨ Закладка обновляется автоматически — создавать её повторно не нужно. Данные остаются только в этом приложении.</div>
     </div>
   </details>
 </section>
-
-<div class="card hidden" id="lastCard" style="padding:14px 16px">
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-    <button class="warn" id="lastOpen" style="margin:0">📊 Открыть последний отчёт</button>
-    <span class="small" id="lastInfo"></span>
-    <button class="ghost" id="lastClear" title="Удалить сохранённый отчёт из памяти приложения">🗑</button>
-  </div>
-</div>
 
 <div class="hidden" id="diffBox"></div>
 <div class="hidden" id="resultTools">
@@ -185,7 +197,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.18beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.20beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#">🔖 Drive2: собрать списки</a>
@@ -242,8 +254,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.18beta';
-const SCRIPT_BUILD = 18;
+const APP_VERSION = '0.20beta';
+const SCRIPT_BUILD = 20;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
@@ -562,6 +574,10 @@ $('#clear').onclick = () => {
   lastSavedAt = 0; lastSavedNick = '';
   const wv2 = $('#warnVersion');
   if (wv2) wv2.classList.add('hidden');
+  const cRest = $('#collectCard');
+  if (cRest) { const secRest = cRest.closest('.card'); if (secRest) secRest.classList.remove('hidden'); }
+  const fbRest = $('#fallback');
+  if (fbRest) fbRest.classList.remove('hidden');
   const sp = $('#supportCard');
   if (sp) sp.classList.remove('hidden');
   updateLastReportCard();
@@ -597,6 +613,8 @@ $('#backHome').onclick = () => {
   $('#diffBox').classList.add('hidden');
   const cc = $('#collectCard');
   if (cc) { cc.setAttribute('open', ''); const sec = cc.closest('.card'); if (sec) sec.classList.remove('hidden'); }
+  const fbBack = $('#fallback');
+  if (fbBack) fbBack.classList.remove('hidden');
   const sp = $('#supportCard');
   if (sp) sp.classList.remove('hidden');
   updateLastReportCard();
@@ -822,6 +840,11 @@ function renderReport(r) {
   const wasHidden = box.classList.contains('hidden');
   box.classList.remove('hidden');
   $('#resultTools').classList.remove('hidden');
+  /* Чистое рабочее пространство: инструкцию и запасной вариант показываем только на главном экране */
+  const collectSec = $('#collectCard') ? $('#collectCard').closest('.card') : null;
+  if (collectSec) collectSec.classList.add('hidden');
+  const fbSec = $('#fallback');
+  if (fbSec) fbSec.classList.add('hidden');
   renderCarTabs();
   const marks = loadMarks();
   r.s1.forEach(x => x.sec = 's1'); r.s2.forEach(x => x.sec = 's2'); r.s3.forEach(x => x.sec = 's3'); r.s4a.forEach(x => x.sec = 's4a'); r.s4b.forEach(x => x.sec = 's4b'); r.s5.forEach(x => x.sec = 's5'); r.revCar.forEach(x => x.sec = 's6a'); r.revProf.forEach(x => x.sec = 's6b');
@@ -868,7 +891,7 @@ function renderReport(r) {
   }).join('');
   let html = '<h2>Результат</h2>';
   const marksN = marks.size;
-  html += '<p class="small">Подписок на машины: ' + r.carF.length + ' · Подписок на людей: ' + r.following.length + ' · Подписчиков профиля: ' + r.followers.length + ' · Ваших машин учтено: ' + r.carsN + (marksN ? ' <button class="diffclose" data-clearmarks="1" style="margin:0 0 0 8px;vertical-align:middle">Сбросить отметки (' + marksN + ')</button>' : '') + '</p>';
+  html += '<div class="kpis"><div class="kpi"><b>' + r.carF.length + '</b><span>Подписки на авто</span></div><div class="kpi"><b>' + r.following.length + '</b><span>Личные подписки</span></div><div class="kpi"><b>' + r.followers.length + '</b><span>Читают вас</span></div><div class="kpi"><b>' + r.carsN + '</b><span>Машин в гараже</span></div></div>' + (marksN ? '<p class="small" style="margin:6px 0 0"><button class="diffclose" data-clearmarks="1">Сбросить отметки (' + marksN + ')</button></p>' : '');
   const total = r.total || (r.s1.length + r.s2.length + r.s3.length + r.s4a.length + r.s4b.length + r.s5.length);
   const mutual = r.s1.length + r.s3.length + r.s4a.length + r.s4b.length;
   const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
@@ -887,7 +910,7 @@ function renderReport(r) {
   const sec = (id, dflt, title, body) => {
     if (!body) return '';
     if (openSecs[id] === undefined) openSecs[id] = dflt;
-    return '<details data-sec="' + id + '"' + (openSecs[id] ? ' open' : '') + ' style="margin-top:10px"><summary><b>' + title + '</b></summary><div style="margin-top:8px">' + body + '</div></details>';
+    return '<div class="acc' + (openSecs[id] ? ' open' : '') + '" data-acc="' + id + '"><button type="button" class="acc-head"><span class="acc-arrow">▶</span><span>' + title + '</span></button><div class="acc-body"><div class="acc-inner">' + body + '</div></div></div>';
   };
   const lim = (id, arr, fn) => (arr.length <= 20 || expandedSecs[id]) ? fn(arr) : fn(arr.slice(0, 20)) + '<button class="showall" data-expand="' + id + '">Показать всех (' + arr.length + ')</button>';
   const parts = [];
@@ -1005,8 +1028,8 @@ document.addEventListener('click', e => {
   if (ct !== null) { carFilter = ct || null; renderCarTabs(); if (lastReport) renderReport(lastReport); return; }
   const ft = e.target.getAttribute && e.target.getAttribute('data-ftag');
   if (ft) { e.preventDefault(); if (ft === 'all') { Object.keys(activeTags).forEach(k => activeTags[k] = false); } else activeTags[ft] = !activeTags[ft]; renderFilterTags(); if (lastReport) renderReport(lastReport); return; }
-  const dsec = e.target.closest ? e.target.closest('details[data-sec]') : null;
-  if (dsec) openSecs[dsec.getAttribute('data-sec')] = dsec.hasAttribute('open');
+  const ahd = e.target.closest ? e.target.closest('.acc-head') : null;
+  if (ahd) { const acc = ahd.closest('.acc'); if (acc) { const accId = acc.getAttribute('data-acc'); openSecs[accId] = !acc.classList.contains('open'); acc.classList.toggle('open'); return; } }
   const sb = e.target.closest ? e.target.closest('a.support-btn') : null;
   if (sb) trackGoal('donate_click');
 });

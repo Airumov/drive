@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.18beta (SCRIPT_BUILD = 18)
+   Drive2 Mutuals — collector.js v0.20beta (SCRIPT_BUILD = 20)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.18beta';
-const SCRIPT_VERSION = '0.18beta';
-const SCRIPT_BUILD = 18;
+window.__d2CollectorVersion = '0.20beta';
+const SCRIPT_VERSION = '0.20beta';
+const SCRIPT_BUILD = 20;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -75,6 +75,8 @@ window.__d2StartCollector = async () => {
     logDebug('start', { v: SCRIPT_VERSION, build: SCRIPT_BUILD, ua: navigator.userAgent, href: location.href, nick: nick });
     const PROGRESS_KEY = 'd2_mutuals_progress_' + nick.toLowerCase();
     let INCLUDE_FORMER = false;
+    /* Ссылка на кэш глубокой проверки в памяти (используется сбросом кэша ниже) */
+    let deepCacheRef = null;
     const DEEP_MODE = await new Promise(resolve => {
       const pickTitle = document.createElement('div');
       pickTitle.textContent = 'Что собрать?';
@@ -101,9 +103,14 @@ window.__d2StartCollector = async () => {
         clrBtn.style.cssText = 'margin-top:8px;font:12px system-ui;padding:6px 10px;display:block;width:100%;background:transparent;color:#8b93a3;border:1px solid #262b35;border-radius:8px;cursor:pointer';
         clrBtn.onclick = () => {
           if (!confirm('Очистить кэш глубокой проверки (' + deepCacheCount + ' записей)? Следующий глубокий анализ начнётся с нуля.')) return;
+          /* Обнуляем кэш и в памяти (deepCacheRef = {} — иначе ранее загруженный объект перезаписался бы обратно в localStorage при saveDeep),
+             удаляем localStorage-ключ и все незавершённые прогресс-ключи (sessionStorage + localStorage) */
+          deepCacheRef = {};
           try { localStorage.removeItem('d2_deep_cache'); } catch (e) {}
+          let purged = 0;
+          [sessionStorage, localStorage].forEach(st => { try { Object.keys(st).filter(k => k.indexOf('d2_mutuals_progress_') === 0).forEach(k => { st.removeItem(k); purged++; }); } catch (e) {} });
           clrBtn.textContent = '🗑️ Сбросить кэш (0)';
-          logDebug('deep_cache_reset', { removed: deepCacheCount });
+          logDebug('deep_cache_reset', { removed: deepCacheCount, purgedProgress: purged });
         };
       }
       const cdEl = document.createElement('div');
@@ -157,6 +164,18 @@ window.__d2StartCollector = async () => {
     pbTxt.textContent = '0%';
     pbWrap.appendChild(pbTrack); pbWrap.appendChild(pbTxt);
     badgeBtns.appendChild(pbWrap);
+    /* Строка оценки оставшегося времени под полоской прогресса */
+    const etlEl = document.createElement('div');
+    etlEl.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:5px;font-variant-numeric:tabular-nums';
+    etlEl.textContent = 'Осталось примерно: ~30–60 сек';
+    badgeBtns.appendChild(etlEl);
+    const fmtRemain = sec => {
+      sec = Math.max(0, Math.round(sec));
+      if (sec >= 60) { const m = Math.floor(sec / 60); let s = Math.round((sec % 60) / 10) * 10; if (s >= 60) { m++; s = 0; } return '~' + m + ' мин' + (s ? ' ' + s + ' сек' : ''); }
+      return '~' + Math.max(5, Math.round(sec / 5) * 5) + ' сек';
+    };
+    const setEtl = t => { if (etlEl) etlEl.textContent = t || ''; };
+    let deepStartTs = 0;
     let lastPct = -1;
     const setPct = raw => { const p = Math.max(0, Math.min(100, Math.round(raw / 5) * 5)); if (p === lastPct) return; lastPct = p; pbFill.style.width = p + '%'; pbTxt.textContent = p + '%'; };
     /* ===== Статус визита (Онлайн / Был/Была … назад) — единые утилиты (v0.16beta) ===== */
@@ -194,13 +213,15 @@ window.__d2StartCollector = async () => {
     };
     /* Выжимает из текста карточки/профиля строку статуса («Была 2 месяца назад», «Был на сайте больше месяца назад», «Онлайн»).
        Учитывает оба рода: Был[аи]? (была, был). Возвращает '' если надёжного статуса нет. */
+    /* «Был водителем» / «был владельцем» — записи из истории авто в профиле, а не статус визита: игнорируем */
+    const ROLE_RE = /был[аи]?\s+(?:водителем|владельцем)/i;
     const visitInfo = txt => {
       const t = String(txt || '');
       if (/\bонлайн\b/i.test(t)) return 'Онлайн';
       const mFull = t.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
       const mShort = mFull ? null : t.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
       const m = mFull || mShort;
-      if (!m) return '';
+      if (!m || ROLE_RE.test(m[0])) return '';
       const rest = mFull ? mFull[1] : String(m[0]).replace(/^Был[аи]?\s+/i, '');
       if (relToMonths(rest) == null) return '';
       return m[0].replace(/\s+/g, ' ').trim();
@@ -349,9 +370,9 @@ window.__d2StartCollector = async () => {
     const carsDone = progress && progress.cars ? progress.cars : [];
     say('Профиль: ' + nick);
     const snapshot = () => saveProgress({ t: Date.now(), following: following, followers: followers, carFollow: carFollow, carLinks: carLinks, cars: carsDone });
-    if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); setPct(DEEP_MODE ? 8 : 15); }
-    if (!followers) { await wait(600); followers = await getList('/users/' + nick + '/followers', 'Подписчики'); snapshot(); setPct(DEEP_MODE ? 17 : 30); }
-    if (!carFollow) { await wait(600); carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars'); snapshot(); setPct(DEEP_MODE ? 22 : 65); }
+    if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); setPct(DEEP_MODE ? 8 : 15); setEtl('Осталось примерно: ~20–45 сек'); }
+    if (!followers) { await wait(600); followers = await getList('/users/' + nick + '/followers', 'Подписчики'); snapshot(); setPct(DEEP_MODE ? 17 : 30); setEtl('Осталось примерно: ~12–25 сек'); }
+    if (!carFollow) { await wait(600); carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars'); snapshot(); setPct(DEEP_MODE ? 22 : 65); setEtl('Осталось примерно: ~5–15 сек'); }
     snapshot();
     say('Ищу машины в профиле...');
     if (!carLinks) {
@@ -393,6 +414,8 @@ window.__d2StartCollector = async () => {
         else logDebug('car_empty', { url: c.url, name: c.name });
         snapshot();
         setPct(DEEP_MODE ? (22 + 3 * carsDone.length / Math.max(1, carLinks.length)) : (65 + 30 * carsDone.length / Math.max(1, carLinks.length)));
+        const remCars = Math.max(0, carLinks.length - carsDone.length);
+        setEtl(remCars ? 'Осталось примерно: ~' + Math.max(5, remCars * 5) + '–' + Math.max(10, remCars * 10) + ' сек' : 'Осталось примерно: —');
       } catch (e) { logDebug('car_error', { url: c.url, message: e.message, stack: e.stack }); say('Пропуск ' + c.url + ': ' + e.message); }
     }
     result.cars = carsDone;
@@ -401,8 +424,11 @@ window.__d2StartCollector = async () => {
     if (DEEP_MODE) {
       const DEEP_KEY = 'd2_deep_cache';
       const DEEP_TTL = 14 * 24 * 3600 * 1000;
+      /* Перечитываем кэш из localStorage при запуске Этапа 2: после «🗑️ Сбросить кэш» (deepCacheRef = {})
+         счётчик гарантированно начнётся с «В кэше: 0» — и ни сохранённый в памяти объект, ни старый localStorage его не вернут */
       let deepCache = {};
-      try { deepCache = JSON.parse(localStorage.getItem(DEEP_KEY) || '{}'); } catch (e) {}
+      try { deepCache = deepCacheRef !== null ? deepCacheRef : JSON.parse(localStorage.getItem(DEEP_KEY) || '{}'); } catch (e) { deepCache = {}; }
+      deepCacheRef = deepCache;
       const saveDeep = () => { try { localStorage.setItem(DEEP_KEY, JSON.stringify(deepCache)); } catch (e) { console.warn('[D2 Deep] сохранение кэша не удалось:', e); } };
       const keyOfUrl = u => String(u || '').toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
       const NEW_LIMIT = 150;
@@ -447,6 +473,8 @@ window.__d2StartCollector = async () => {
       stopBtn.onclick = () => { stopFlag = true; say('Останавливаю глубокий анализ — готовлю отчёт из собранного...'); };
       badgeBtns.appendChild(stopBtn);
       phaseTag = '[Этап 2/2: Глубокий анализ]';
+      deepStartTs = Date.now();
+      setEtl('Оценка времени: вычисляем темп...');
       const isFresh = cd => cd && Date.now() - (cd.checkedAt || 0) <= DEEP_TTL;
       let preCached = 0;
       order.forEach(it => { const u = keyOfUrl((carFollow[it.i].split(' | ').find(p => /^\/r\//i.test(p.trim())) || '').trim()); if (isFresh(deepCache[u])) preCached++; });
@@ -509,7 +537,9 @@ window.__d2StartCollector = async () => {
               const txt2 = doc2.body ? doc2.body.innerText : '';
               const isOn = /онлайн/i.test(txt2);
               const vmFull = txt2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
-              const vmShort = vmFull ? null : txt2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
+              const vmShortRaw = vmFull ? null : txt2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
+              /* «был водителем/владельцем» — история авто, не статус визита */
+              const vmShort = vmShortRaw && !ROLE_RE.test(vmShortRaw[0]) ? vmShortRaw : null;
               const vmRaw = isOn ? 'Онлайн' : (vmFull ? vmFull[0].replace(/\s+/g, ' ').trim() : (vmShort ? vmShort[0].replace(/\s+/g, ' ').trim() : ''));
               const od2 = { checkedAt: Date.now(), visitMonthsAgo: isOn ? 0 : (vmFull ? relToMonths(vmFull[1]) : (vmShort ? relToMonths(vmShort[1]) : null)), visitRaw: vmRaw || null };
               if (!vmRaw) logDebug('deep_visit_null', { url: ownKey, fragment: (txt2 || '').slice(0, 1500) });
@@ -527,6 +557,15 @@ window.__d2StartCollector = async () => {
         checked++;
         say('В кэше: ' + cachedCount + ' · Новых: ' + newCount + ' / ' + NEW_LIMIT + ' (осталось: ' + Math.max(0, order.length - checked) + ')');
         setPct(25 + 75 * Math.min(1, newCount / batchLimit));
+        /* Оценка оставшегося времени: с 3-й новой машины считаем реальный темп текущего прохода */
+        if (deepStartTs) {
+          if (newCount >= 3) {
+            const avg = (Date.now() - deepStartTs) / 1000 / newCount;
+            setEtl('Осталось примерно: ' + fmtRemain(avg * Math.max(0, batchLimit - newCount)));
+          } else {
+            setEtl('Оценка времени: вычисляем темп...');
+          }
+        }
       }
       stopBtn.remove();
       result.deepNewChecked = newCount;
@@ -548,6 +587,7 @@ window.__d2StartCollector = async () => {
 
     const showOpenButtons = msg => {
       setPct(100);
+      if (etlEl) etlEl.remove();
       say(msg);
       const enc = encodePayload(result);
       if (enc) {
