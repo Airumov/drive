@@ -1,0 +1,541 @@
+/* ============================================================================
+   Drive2 Mutuals — collector.js v0.15beta
+   Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
+   передача отчёта в PWA через URL-хэш #d=...).
+
+   Файл НЕ запускается сам по себе: закладка-загрузчик (в index.html) подгружает
+   его тегом <script> на странице Drive2 и вызывает window.__d2StartCollector().
+
+   Автообновление: закладка при каждом запуске качает свежий collector.js с
+   сайта PWA (cache-bust ?t=Date.now(); сервис-воркер такие запросы не кэширует).
+   Повторное нажатие на закладку, когда код уже на странице, — просто вызывает
+   window.__d2StartCollector() без повторного объявления переменных.
+
+   Требует window.__d2AppUrl (адрес PWA для прямой ссылки #d=) и
+   window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
+   ============================================================================ */
+
+window.__d2CollectorVersion = '0.15beta';
+const SCRIPT_VERSION = '0.15beta';
+
+window.__d2StartCollector = async () => {
+  if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
+  window.__d2MutualsRunning = true;
+  const APP_URL = window.__d2AppUrl || '';
+  if (!/^https?:/.test(APP_URL)) { window.__d2MutualsRunning = false; alert('Закладка не получила адрес приложения. Пересоздай закладку с сайта PWA.'); return; }
+  const origTitle = document.title;
+  const badge = document.createElement('div');
+  badge.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483000;background:#171a21;color:#e8ecf3;border:1px solid #262b35;border-radius:10px;padding:10px 14px;font:13px/1.4 monospace;max-width:340px;box-shadow:0 4px 16px rgba(0,0,0,.5);white-space:pre-wrap';
+  document.body.appendChild(badge);
+  const badgeTxt = document.createElement('div');
+  badge.appendChild(badgeTxt);
+  const badgeBtns = document.createElement('div');
+  badge.appendChild(badgeBtns);
+  let phaseTag = 'v' + SCRIPT_VERSION;
+  const say = t => { const p = phaseTag ? phaseTag + ' ' : ''; badgeTxt.textContent = p + t; document.title = p + t; };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;left:-9999px;top:0;width:1024px;height:768px;opacity:0;pointer-events:none;border:0';
+  document.body.appendChild(fr);
+  let released = false;
+  const handleBeforeUnload = e => { e.preventDefault(); e.returnValue = 'Сбор данных ещё не завершён — точно закрыть вкладку?'; };
+  const release = () => {
+    if (released) return;
+    released = true;
+    window.removeEventListener('beforeunload', handleBeforeUnload);
+    window.__d2MutualsRunning = false;
+  };
+  const debugLog = [];
+  const LOG_START = Date.now();
+  const logDebug = (step, details) => { try { debugLog.push({ t: Math.round((Date.now() - LOG_START) / 100) / 10, step: String(step || ''), details: details === undefined ? null : details }); } catch (e) {} };
+  const dumpCtx = { nick: '', mode: '', includeFormer: false, result: null };
+  const downloadDump = () => {
+    try {
+      const dump = { app: 'drive2-mutuals-debug', v: SCRIPT_VERSION, generated: new Date().toISOString(), ua: navigator.userAgent, href: location.href, mode: dumpCtx.mode, includeFormer: dumpCtx.includeFormer, profile: dumpCtx.nick, log: debugLog, payload: dumpCtx.result };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(dump, null, 1)], { type: 'application/json' }));
+      a.download = 'd2-debug-' + (dumpCtx.nick || 'unknown') + '-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) { console.error('[D2 Debug] dump failed', e); }
+  };
+  const addDumpBtn = () => {
+    const db = document.createElement('button');
+    db.textContent = '🐞 Дамп отладки';
+    db.style.cssText = 'margin-top:8px;font:12px monospace;padding:6px 14px;display:block;width:100%';
+    db.onclick = downloadDump;
+    badgeBtns.appendChild(db);
+  };
+
+  try {
+    const nick = (location.pathname.match(/^\/users\/([^\/?#]+)/) || [])[1];
+    if (!nick) throw new Error('Открой страницу СВОЕГО профиля: drive2.ru/users/НИК/');
+    logDebug('start', { v: SCRIPT_VERSION, ua: navigator.userAgent, href: location.href, nick: nick });
+    const PROGRESS_KEY = 'd2_mutuals_progress_' + nick.toLowerCase();
+    let INCLUDE_FORMER = false;
+    const DEEP_MODE = await new Promise(resolve => {
+      const pickTitle = document.createElement('div');
+      pickTitle.textContent = 'Что собрать?';
+      pickTitle.style.cssText = 'font:13px system-ui;font-weight:700;margin-bottom:2px';
+      badgeTxt.appendChild(pickTitle);
+      const fastBtn = document.createElement('button');
+      fastBtn.textContent = '⚡ Обычный сбор (быстро)';
+      fastBtn.style.cssText = 'margin-top:8px;font:13px system-ui;padding:8px 12px;display:block;width:100%;background:#4da3ff;color:#08243f;border:0;border-radius:8px;font-weight:700;cursor:pointer';
+      const fastDesc = document.createElement('div');
+      fastDesc.textContent = 'Взаимность по машинам гаража — 15–30 сек.';
+      fastDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
+      const deepBtn = document.createElement('button');
+      deepBtn.textContent = '🔍 Глубокий анализ (активность и БЖ)';
+      deepBtn.style.cssText = 'margin-top:8px;font:13px system-ui;padding:8px 12px;display:block;width:100%;background:#1c2130;color:#e8ecf3;border:1px solid #262b35;border-radius:8px;font-weight:600;cursor:pointer';
+      const deepDesc = document.createElement('div');
+      deepDesc.textContent = '+ даты постов и визитов. До 150 новых машин за раз, с кэшем 14 дней.';
+      deepDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
+      const cdEl = document.createElement('div');
+      cdEl.textContent = 'Автозапуск обычного сбора через 20 сек...';
+      cdEl.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:8px';
+      const formerBox = document.createElement('input');
+      formerBox.type = 'checkbox';
+      formerBox.style.cssText = 'width:15px;height:15px;margin:0;accent-color:#4da3ff;cursor:pointer';
+      const formerLbl = document.createElement('label');
+      formerLbl.style.cssText = 'display:flex;align-items:center;gap:7px;margin-top:10px;font:12px system-ui;color:#c8d0dc;cursor:pointer;user-select:none';
+      formerLbl.appendChild(formerBox);
+      const formerTxt = document.createElement('span');
+      formerTxt.textContent = 'Учитывать бывшие машины';
+      formerLbl.appendChild(formerTxt);
+      badgeBtns.appendChild(fastBtn); badgeBtns.appendChild(fastDesc); badgeBtns.appendChild(deepBtn); badgeBtns.appendChild(deepDesc); badgeBtns.appendChild(formerLbl); badgeBtns.appendChild(cdEl);
+      let left = 20, timer = null, done = false;
+      const pick = deep => {
+        if (done) return;
+        done = true;
+        if (timer) clearInterval(timer);
+        INCLUDE_FORMER = !!(formerBox && formerBox.checked);
+        fastBtn.remove(); fastDesc.remove(); deepBtn.remove(); deepDesc.remove(); formerLbl.remove(); cdEl.remove();
+        resolve(deep);
+      };
+      fastBtn.onclick = () => pick(false);
+      deepBtn.onclick = () => pick(true);
+      timer = setInterval(() => { left--; if (left <= 0) pick(false); else cdEl.textContent = 'Автозапуск обычного сбора через ' + left + ' сек...'; }, 1000);
+    });
+    dumpCtx.nick = nick;
+    dumpCtx.mode = DEEP_MODE ? 'deep' : 'normal';
+    dumpCtx.includeFormer = !!INCLUDE_FORMER;
+    logDebug('mode', { mode: dumpCtx.mode, includeFormer: dumpCtx.includeFormer });
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    if (DEEP_MODE) {
+      phaseTag = '[Этап 1/2: Сбор списков]';
+      say('🔍 Глубокий анализ. Собираю списки — прямую ссылку на отчёт дам в конце.');
+    } else {
+      say('⚡ Обычный сбор запущен — прогресс показываю здесь. Прямую ссылку на отчёт дам в конце.');
+    }
+    const parseHtmlDoc = (html, mode) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const more = doc.querySelector('[data-action="subscribe.more"]');
+      return { items: collectIn(doc, mode || 'users'), more: more ? { type: more.getAttribute('data-type'), id: more.getAttribute('data-id'), key: more.getAttribute('data-key') } : null };
+    };
+    const loadFrame = url => new Promise((res, rej) => {
+      const to = setTimeout(() => rej(new Error('iframe не загрузился (таймаут)')), 20000);
+      fr.onload = () => { clearTimeout(to); res(); };
+      fr.src = url;
+    });
+    const namesIn = doc => [...doc.querySelectorAll('.subs-user .c-username')];
+    const carCardsIn = doc => [...doc.querySelectorAll('.c-car-card-sa')];
+    const countIn = (doc, mode) => mode === 'cars' ? carCardsIn(doc).length : namesIn(doc).length;
+    const collectIn = (doc, mode) => {
+      if (mode === 'cars') {
+        const m = new Map();
+        carCardsIn(doc).forEach(card => {
+          const ua = card.querySelector('a.u-link-area');
+          const tt = card.querySelector('.c-car-card-sa__caption .c-car-title');
+          const oa = card.querySelector('.c-car-card-sa__owner a.c-username');
+          if (!ua || !oa) return;
+          const u = ua.getAttribute('href') || '';
+          const former = /бывш/i.test(card.textContent || '') ? ' | former' : '';
+          if (!m.has(u.toLowerCase())) m.set(u.toLowerCase(), (oa.textContent || '').trim() + ' | ' + (oa.getAttribute('href') || '') + ' | ' + (tt ? tt.textContent.trim() : '') + ' | ' + u + former);
+        });
+        return [...m.values()];
+      }
+      const m = new Map();
+      namesIn(doc).forEach(a => { const h = a.getAttribute('href'); if (h && !m.has(h)) m.set(h, a.textContent.trim()); });
+      return [...m.entries()].map(kv => kv[1] + ' | ' + kv[0]);
+    };
+    async function listViaFrame(url, label, mode) {
+      await loadFrame(url);
+      const doc = fr.contentDocument;
+      if (!doc) throw new Error('iframe недоступен');
+      if (!countIn(doc, mode) && !doc.querySelector('[data-action="subscribe.more"]')) throw new Error('список в iframe не читается');
+      let prev = countIn(doc, mode), same = 0;
+      for (let i = 0; i < 150; i++) {
+        const b = doc.querySelector('[data-action="subscribe.more"]');
+        if (!b) break;
+        b.click();
+        await wait(1000);
+        const n = countIn(doc, mode);
+        say(label + ': ' + n + '...');
+        if (n <= prev) { same++; if (same >= 2) break; } else { same = 0; prev = n; }
+      }
+      return collectIn(doc, mode);
+    }
+    async function listViaFetch(url, label, mode) {
+      const r = await fetch(url, { credentials: 'same-origin' });
+      if (!r.ok) { logDebug('list_http', { label: label, url: url, status: r.status }); throw new Error('HTTP ' + r.status); }
+      const firstHtml = await r.text();
+      let page = parseHtmlDoc(firstHtml, mode);
+      const all = page.items.slice();
+      if (!all.length) logDebug('list_empty', { label: label, url: url, maybeLogin: /войти|sign in|log ?in/i.test(firstHtml.slice(0, 5000)), fragment: (firstHtml || '').slice(0, 1500) });
+      let guard = 0, stuck = 0;
+      while (page.more && all.length < 5000 && guard++ < 80) {
+        say(label + ': догрузка ' + (all.length + 1) + ' (fetch)...');
+        let added = 0, nextMore = null;
+        try {
+          const fd = new URLSearchParams({ type: page.more.type, id: page.more.id, key: page.more.key, after: String(all.length) });
+          const csrf = (window.d2Env && window.d2Env.formContext) ? Object.values(window.d2Env.formContext)[0] : '';
+          const rr = await fetch('/subscribe/more', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: fd });
+          if (!rr.ok) logDebug('more_http', { status: rr.status });
+          if (rr.ok) {
+            let htmlPart = await rr.text();
+            const t = htmlPart.trim();
+            if (t[0] === '{' || t[0] === '[') {
+              htmlPart = '';
+              const walk = v => { if (htmlPart) return; if (typeof v === 'string') { if (v.indexOf('c-username') >= 0) htmlPart = v; } else if (v && typeof v === 'object') { for (const k in v) walk(v[k]); } };
+              walk(JSON.parse(t));
+            }
+            if (htmlPart) {
+              const next = parseHtmlDoc(htmlPart, mode);
+              const known = new Set(all.map(x => x.split(' | ')[mode === 'cars' ? 3 : 1]));
+              next.items.forEach(it => { const h = it.split(' | ')[mode === 'cars' ? 3 : 1]; if (!known.has(h)) { all.push(it); added++; } });
+              nextMore = next.more;
+            }
+          }
+        } catch (e) {}
+        if (!added) { stuck++; if (stuck >= 2) break; } else stuck = 0;
+        page.more = nextMore || page.more;
+        if (!nextMore) break;
+        await wait(1000);
+      }
+      return all;
+    }
+    async function getList(url, label, mode) {
+      const t0 = Date.now();
+      try {
+        const r = await listViaFrame(url, label, mode);
+        logDebug('list', { label: label, url: url, via: 'iframe', count: r.length, ms: Date.now() - t0 });
+        return r;
+      } catch (e1) {
+        say(label + ': iframe не сработал (' + e1.message + '), пробую fetch...');
+        logDebug('iframe_fail', { label: label, url: url, message: e1.message, stack: e1.stack });
+        try {
+          const r2 = await listViaFetch(url, label, mode);
+          logDebug('list', { label: label, url: url, via: 'fetch', count: r2.length, ms: Date.now() - t0 });
+          return r2;
+        } catch (e2) {
+          logDebug('list_fail', { label: label, url: url, message: e2.message, stack: e2.stack });
+          throw e2;
+        }
+      }
+    }
+    const saveProgress = obj => { try { sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(obj)); } catch (e) {} };
+    const readProgress = () => {
+      try {
+        const raw = sessionStorage.getItem(PROGRESS_KEY);
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        if (!p || Date.now() - (p.t || 0) > 30 * 60 * 1000) return null;
+        if (!(p.following || p.followers || p.carFollow || (p.cars && p.cars.length))) return null;
+        return p;
+      } catch (e) { return null; }
+    };
+    let progress = readProgress();
+    if (progress) {
+      const part = [];
+      if (progress.following) part.push('подписок на людей ' + progress.following.length);
+      if (progress.followers) part.push('подписчиков ' + progress.followers.length);
+      if (progress.carFollow) part.push('подписок на машины ' + progress.carFollow.length);
+      if (progress.cars) part.push('машин с подписчиками ' + progress.cars.length + (progress.carLinks ? ' из ' + progress.carLinks.length : ''));
+      const keep = confirm('Незавершённый сбор от ' + new Date(progress.t).toLocaleTimeString() + ' (' + part.join(', ') + ').\nПродолжить с недособранного этапа? «Отмена» — начать заново.');
+      if (!keep) progress = null;
+    }
+    if (progress) logDebug('progress_resume', { from: progress.t });
+    let following = progress && progress.following ? progress.following : null;
+    let followers = progress && progress.followers ? progress.followers : null;
+    let carFollow = progress && progress.carFollow ? progress.carFollow : null;
+    let carLinks = progress && progress.carLinks ? progress.carLinks : null;
+    const carsDone = progress && progress.cars ? progress.cars : [];
+    say('Профиль: ' + nick);
+    const snapshot = () => saveProgress({ t: Date.now(), following: following, followers: followers, carFollow: carFollow, carLinks: carLinks, cars: carsDone });
+    if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); }
+    if (!followers) { await wait(600); followers = await getList('/users/' + nick + '/followers', 'Подписчики'); snapshot(); }
+    if (!carFollow) { await wait(600); carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars'); snapshot(); }
+    snapshot();
+    say('Ищу машины в профиле...');
+    if (!carLinks) {
+      const pr = await fetch('/users/' + nick + '/', { credentials: 'same-origin' });
+      const pdoc = new DOMParser().parseFromString(await pr.text(), 'text/html');
+      const seen = new Set();
+      carLinks = [];
+      pdoc.querySelectorAll('a[href^="/r/"]').forEach(a => {
+        const h = (a.getAttribute('href') || '').replace(/\/+$/, '');
+        const idm = h.match(/\/(\d{6,})\/?$/);
+        if (!idm || seen.has(idm[1])) return;
+        seen.add(idm[1]);
+        const former = a.getAttribute('data-ym-target') === 'user2oldcar' || !!(a.closest && a.closest('[id="formercars"]'));
+        carLinks.push({ url: h, name: (a.getAttribute('title') || a.textContent || '').trim() || h, former: !!former });
+      });
+      snapshot();
+      logDebug('garage', { total: carLinks.length, former: carLinks.filter(c => c.former).length });
+    }
+    if (!INCLUDE_FORMER) {
+      const formKey = c => String(c.url || '').toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
+      const formerSet = new Set(carLinks.filter(c => c.former).map(formKey));
+      if (formerSet.size) {
+        const beforeN = carLinks.length;
+        carLinks = carLinks.filter(c => !formerSet.has(formKey(c)));
+        const beforeCars = carsDone.length;
+        for (let j = carsDone.length - 1; j >= 0; j--) { if (formerSet.has(formKey(carsDone[j]))) carsDone.splice(j, 1); }
+        say('Бывшие машины пропущены: ' + (beforeN - carLinks.length) + ' — их подписчики не собираются' + (beforeCars - carsDone.length ? ', списки из прошлых проходов сняты: ' + (beforeCars - carsDone.length) : '') + '.');
+        logDebug('garage_filtered', { used: carLinks.length, skippedFormer: beforeN - carLinks.length, removedCarResults: beforeCars - carsDone.length });
+      }
+    }
+    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: carsDone, deepMode: !!DEEP_MODE, includeFormer: !!INCLUDE_FORMER, deepCacheHits: 0, scriptVersion: SCRIPT_VERSION };
+    dumpCtx.result = result;
+    for (const c of carLinks.slice(carsDone.length)) {
+      await wait(600);
+      try {
+        const list = await getList(c.url + '/followers/', 'Машина: ' + c.name);
+        logDebug('car_followers', { url: c.url, count: list.length });
+        if (list.length) carsDone.push({ url: c.url, name: c.name, nicks: list });
+        else logDebug('car_empty', { url: c.url, name: c.name });
+        snapshot();
+      } catch (e) { logDebug('car_error', { url: c.url, message: e.message, stack: e.stack }); say('Пропуск ' + c.url + ': ' + e.message); }
+    }
+    result.cars = carsDone;
+    logDebug('summary', { cars: carsDone.length, following: (following || []).length, followers: (followers || []).length, carFollow: (carFollow || []).length });
+    result.deep = {};
+    if (DEEP_MODE) {
+      const DEEP_KEY = 'd2_deep_cache';
+      const DEEP_TTL = 14 * 24 * 3600 * 1000;
+      let deepCache = {};
+      try { deepCache = JSON.parse(localStorage.getItem(DEEP_KEY) || '{}'); } catch (e) {}
+      const saveDeep = () => { try { localStorage.setItem(DEEP_KEY, JSON.stringify(deepCache)); } catch (e) { console.warn('[D2 Deep] сохранение кэша не удалось:', e); } };
+      const MON = { 'января': 0, 'февраля': 1, 'марта': 2, 'апреля': 3, 'мая': 4, 'июня': 5, 'июля': 6, 'августа': 7, 'сентября': 8, 'октября': 9, 'ноября': 10, 'декабря': 11 };
+      const relToMonths = s => {
+        s = String(s || '').toLowerCase().trim();
+        if (!s) return null;
+        if (/сегодня|вчера|только что/.test(s)) return 0;
+        const m = s.match(/(\d+)\s*(секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)/);
+        if (m) {
+          const n = parseInt(m[1], 10), u = m[2];
+          if (/сек|минут|мин|час/.test(u)) return 0;
+          if (/дн|день|дня|дней/.test(u)) return Math.round(n / 30 * 10) / 10;
+          if (/недел/.test(u)) return Math.round(n / 4.3 * 10) / 10;
+          if (/месяц/.test(u)) return n;
+          return n * 12;
+        }
+        const a = s.match(/(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+(\d{4}))?/);
+        if (a) {
+          const now = new Date();
+          let y = a[3] ? parseInt(a[3], 10) : now.getFullYear();
+          let d = new Date(y, MON[a[2]], parseInt(a[1], 10));
+          if (!a[3] && d > now) d = new Date(y - 1, MON[a[2]], parseInt(a[1], 10));
+          return Math.max(0, Math.round((now - d) / (30.44 * 24 * 3600 * 1000) * 10) / 10);
+        }
+        return null;
+      };
+      const keyOfUrl = u => String(u || '').toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
+      const NEW_LIMIT = 150;
+      let newCount = 0, limitReached = false, cacheHits = 0;
+      result.remainingDeepCount = 0;
+      result.deepNewChecked = 0;
+      const mutualSet = new Set();
+      (followers || []).forEach(l => mutualSet.add(keyOfUrl(l.split(' | ')[1] || l)));
+      (carsDone || []).forEach(c => (c.nicks || []).forEach(l => mutualSet.add(keyOfUrl(l.split(' | ')[1] || l))));
+      const order = carFollow.map((line, i) => {
+        const parts = line.split(' | ');
+        return { i, mutual: mutualSet.has(keyOfUrl(parts[1] || '')) };
+      }).sort((a, b) => (a.mutual ? 1 : 0) - (b.mutual ? 1 : 0));
+      const deepFetch = async url => {
+        for (let attempt = 0; attempt <= 2; attempt++) {
+          if (stopFlag) throw new Error('stopped');
+          await wait(1400 + Math.floor(Math.random() * 800));
+          try {
+            const r = await fetch(url, { credentials: 'same-origin' });
+            if (r.status === 429) { logDebug('deep_http', { url: url, status: 429 }); say('⏳ Сервер просит паузу — подожду 30 секунд...'); await wait(30000); continue; }
+            if (!r.ok) { logDebug('deep_http', { url: url, status: r.status }); throw new Error('HTTP ' + r.status); }
+            return await r.text();
+          } catch (e) {
+            if (stopFlag) throw new Error('stopped');
+            if (attempt >= 2) throw e;
+            say('⚠ Ошибка сети — пауза 30 секунд, потом повторю...');
+            await wait(30000);
+          }
+        }
+        throw new Error('не удалось загрузить');
+      };
+      let stopFlag = false;
+      const stopBtn = document.createElement('button');
+      stopBtn.textContent = '⏹ Остановить и открыть отчёт';
+      stopBtn.style.cssText = 'margin-top:8px;font:13px monospace;padding:6px 12px;display:block;background:#ff6b6b;color:#fff;border:0;border-radius:8px;cursor:pointer';
+      stopBtn.onclick = () => { stopFlag = true; say('Останавливаю глубокий анализ — готовлю отчёт из собранного...'); };
+      badgeBtns.appendChild(stopBtn);
+      phaseTag = '[Этап 2/2: Глубокий анализ]';
+      const isFresh = cd => cd && Date.now() - (cd.checkedAt || 0) <= DEEP_TTL;
+      let preCached = 0;
+      order.forEach(it => { const u = keyOfUrl(carFollow[it.i].split(' | ')[3] || ''); if (isFresh(deepCache[u])) preCached++; });
+      say('Проверяю ' + order.length + ' подписок на машины (не-взаимные — первыми). В кэше: ' + preCached + ' · Новых к проверке: ' + (order.length - preCached) + ' (лимит ' + NEW_LIMIT + ').');
+      logDebug('deep_start', { listCount: order.length, cached: preCached, cacheSize: Object.keys(deepCache).length });
+      let checked = 0, cachedCount = 0;
+      for (const it of order) {
+        if (stopFlag) break;
+        if (newCount >= NEW_LIMIT) { limitReached = true; break; }
+        const parts = carFollow[it.i].split(' | ');
+        const carUrl = keyOfUrl(parts[3] || '');
+        const ownKey = keyOfUrl(parts[1] || '');
+        if (!carUrl || !ownKey) continue;
+        const fromCard = (parts[4] || '').indexOf('former') >= 0;
+        if (!result.deep[ownKey]) result.deep[ownKey] = { checkedAt: 0, visitMonthsAgo: null, cars: {} };
+        const rec = result.deep[ownKey];
+        if (rec.cars[carUrl] === undefined) {
+          let cd = deepCache[carUrl];
+          const fresh = isFresh(cd);
+          if (fresh) { cacheHits++; cachedCount++; }
+          if (!fresh) {
+            try {
+              const html = await deepFetch('https://www.drive2.ru' + carUrl);
+              const doc = new DOMParser().parseFromString(html, 'text/html');
+              const txt = doc.body ? doc.body.textContent : '';
+              const former = /(бывшая\s*машина|машина\s*продана)/i.test(txt);
+              const bj = txt.match(/Бортжурнал\s*(\d+)/);
+              const bjSeen = txt.indexOf('Бортжурнал') >= 0;
+              const postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || (bjSeen ? 0 : null));
+              let monthsAgo = null;
+              try {
+                const times = Array.from(doc.querySelectorAll('time[datetime]')).map(t => new Date(t.getAttribute('datetime')).getTime()).filter(x => !isNaN(x) && x <= Date.now());
+                if (times.length) monthsAgo = Math.max(0, Math.round((Date.now() - Math.max.apply(null, times)) / (30 * 24 * 3600 * 1000)));
+              } catch (e2) {}
+              if (monthsAgo == null) {
+                const bjIdx = txt.indexOf('Бортжурнал');
+                const seg = bjIdx >= 0 ? txt.slice(bjIdx, bjIdx + 2500) : txt;
+                const rel = seg.match(/(\d+\s*(?:секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)[^а-я]{0,10}(?:назад)?)/i);
+                const abs = seg.match(/\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{4})?/);
+                monthsAgo = relToMonths(rel ? rel[1] : (abs ? abs[0] : ''));
+              }
+              if (!former && postsCount == null && monthsAgo == null) logDebug('deep_empty_parse', { url: carUrl, fragment: (txt || '').slice(0, 1500) });
+              console.log('[D2 Deep]', carUrl, { isFormer: former, postsCount: postsCount, monthsAgo: monthsAgo });
+              cd = { checkedAt: Date.now(), isFormer: former, postsCount: postsCount, monthsAgo: monthsAgo };
+              deepCache[carUrl] = cd;
+              saveDeep();
+              newCount++;
+            } catch (e) {
+              if (stopFlag) break;
+              cd = null;
+            }
+          }
+          rec.cars[carUrl] = cd ? { isFormer: !!cd.isFormer || fromCard, postsCount: cd.postsCount, monthsAgo: cd.monthsAgo } : { isFormer: fromCard, postsCount: null, monthsAgo: null };
+        }
+        if (stopFlag) break;
+        if (rec.visitMonthsAgo === null) {
+          let od = deepCache['u:' + ownKey];
+          if (!od || Date.now() - (od.checkedAt || 0) > DEEP_TTL) {
+            try {
+              const html2 = await deepFetch('https://www.drive2.ru' + ownKey);
+              const doc2 = new DOMParser().parseFromString(html2, 'text/html');
+              const txt2 = doc2.body ? doc2.body.innerText : '';
+              const vm = txt2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
+              const od2 = { checkedAt: Date.now(), visitMonthsAgo: /онлайн/i.test(txt2) ? 0 : (vm ? relToMonths(vm[1]) : null) };
+              if (!vm && !/онлайн/i.test(txt2)) logDebug('deep_visit_null', { url: ownKey, fragment: (txt2 || '').slice(0, 1500) });
+              console.log('[D2 Deep]', ownKey, od2);
+              od = od2;
+              deepCache['u:' + ownKey] = od;
+              saveDeep();
+            } catch (e) {
+              if (stopFlag) break;
+              od = null;
+            }
+          } else { cacheHits++; }
+          if (od) { rec.visitMonthsAgo = od.visitMonthsAgo; rec.checkedAt = Math.max(rec.checkedAt, od.checkedAt || 0); }
+        }
+        checked++;
+        say('В кэше: ' + cachedCount + ' · Новых: ' + newCount + ' / ' + NEW_LIMIT + ' (осталось: ' + Math.max(0, order.length - checked) + ')');
+      }
+      stopBtn.remove();
+      result.deepNewChecked = newCount;
+      result.deepCacheHits = cacheHits;
+      result.remainingDeepCount = Math.max(0, order.length - checked);
+      result.deepStopReason = limitReached ? 'limit' : (stopFlag ? 'stop' : 'done');
+    }
+    const finishOk = () => {
+      release();
+      try { sessionStorage.removeItem(PROGRESS_KEY); } catch (e) {}
+      document.title = '✅ Сбор завершён';
+    };
+    const encodePayload = obj => {
+      const json = JSON.stringify(obj);
+      let out = '';
+      try { out = window.LZString.compressToEncodedURIComponent(json); } catch (e) { out = ''; }
+      return out ? 'z' + out : 'b' + btoa(unescape(encodeURIComponent(json)));
+    };
+
+    const showOpenButtons = msg => {
+      say(msg);
+      const enc = encodePayload(result);
+      if (enc) {
+        const reportUrl = APP_URL + '#d=' + enc;
+        let opened = false;
+        try { opened = !!window.open(reportUrl, '_blank'); } catch (e) { opened = false; }
+        const hint = document.createElement('div');
+        hint.textContent = opened
+          ? 'Вкладка с отчётом открывается. Если там не отчёт (главная/пустая страница — устарел кэш приложения) — закрой её и нажми кнопку ниже: она откроет отчёт напрямую, данные уже внутри ссылки.'
+          : 'Браузер заблокировал автооткрытие вкладки — нажми кнопку ниже, отчёт откроется напрямую, данные уже внутри ссылки.';
+        hint.style.cssText = 'font:12px system-ui;color:#8b93a3;margin-top:8px';
+        badgeBtns.appendChild(hint);
+        const bo = document.createElement('a');
+        bo.href = reportUrl; bo.target = '_blank'; bo.rel = 'noopener';
+        bo.textContent = '📊 Открыть готовый отчёт';
+        bo.style.cssText = 'margin-top:10px;font:15px system-ui;padding:12px 20px;display:block;width:100%;text-align:center;background:#f59e0b;color:#241a04;border:0;border-radius:10px;font-weight:700;cursor:pointer;text-decoration:none';
+        badgeBtns.appendChild(bo);
+      } else {
+        const hint = document.createElement('div');
+        hint.textContent = 'Сбор завершён, но данные слишком велики для прямой ссылки. Скачай JSON ниже и загрузи файл на вкладке отчёта (раздел «Запасной вариант»).';
+        hint.style.cssText = 'font:12px system-ui;color:#f5a623;margin-top:8px';
+        badgeBtns.appendChild(hint);
+      }
+      const bs = document.createElement('button');
+      bs.textContent = 'Скачать JSON';
+      bs.style.cssText = 'margin-top:8px;font:13px monospace;padding:6px 14px;display:block;width:100%';
+      bs.onclick = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(result)], { type: 'application/json' }));
+        a.download = 'drive2-' + nick + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+      badgeBtns.appendChild(bs);
+      addDumpBtn();
+    };
+    phaseTag = 'v' + SCRIPT_VERSION;
+    finishOk();
+    const finalMsg = DEEP_MODE
+      ? (result.deepStopReason === 'limit'
+          ? '✅ Проверено ' + (result.deepNewChecked || 0) + ' новых машин (лимит прохода 150). Готовлю прямую ссылку на отчёт...'
+          : result.deepStopReason === 'stop'
+            ? '⏹ Остановлено — готовлю прямую ссылку на отчёт по собранному. Остальное допроверится при следующем запуске (кэш 14 дней).'
+            : '✅ Глубокий анализ завершён. Готовлю прямую ссылку на отчёт...')
+      : '✅ Сбор завершён. Готовлю прямую ссылку на отчёт...';
+    showOpenButtons(finalMsg);
+  } catch (e) {
+    logDebug('fatal', { message: e && e.message ? e.message : String(e), stack: e && e.stack ? e.stack : null });
+    say('Ошибка: ' + (e && e.message ? e.message : e));
+    document.title = '❌ Ошибка сбора';
+    release();
+    const hint = document.createElement('div');
+    hint.textContent = 'Открой страницу СВОЕГО профиля (drive2.ru/users/НИК/), войди в аккаунт и запусти закладку ещё раз. Прогресс сохранён — при повторном запуске сбор продолжится с недособранного этапа.';
+    badgeBtns.appendChild(hint);
+    const b = document.createElement('button');
+    b.textContent = 'Закрыть';
+    b.style.cssText = 'margin-top:10px;font:13px monospace;padding:6px 14px';
+    b.onclick = () => { release(); badge.remove(); fr.remove(); document.title = origTitle; };
+    badgeBtns.appendChild(b);
+    addDumpBtn();
+  }
+};
