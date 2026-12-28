@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.15beta
+   Drive2 Mutuals — collector.js v0.16beta (SCRIPT_BUILD = 16)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,8 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.15beta';
-const SCRIPT_VERSION = '0.15beta';
+window.__d2CollectorVersion = '0.16beta';
+const SCRIPT_VERSION = '0.16beta';
+const SCRIPT_BUILD = 16;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -51,7 +52,7 @@ window.__d2StartCollector = async () => {
   const dumpCtx = { nick: '', mode: '', includeFormer: false, result: null };
   const downloadDump = () => {
     try {
-      const dump = { app: 'drive2-mutuals-debug', v: SCRIPT_VERSION, generated: new Date().toISOString(), ua: navigator.userAgent, href: location.href, mode: dumpCtx.mode, includeFormer: dumpCtx.includeFormer, profile: dumpCtx.nick, log: debugLog, payload: dumpCtx.result };
+      const dump = { app: 'drive2-mutuals-debug', v: SCRIPT_VERSION + ' (build ' + SCRIPT_BUILD + ')', generated: new Date().toISOString(), ua: navigator.userAgent, href: location.href, mode: dumpCtx.mode, includeFormer: dumpCtx.includeFormer, profile: dumpCtx.nick, log: debugLog, payload: dumpCtx.result };
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(dump, null, 1)], { type: 'application/json' }));
       a.download = 'd2-debug-' + (dumpCtx.nick || 'unknown') + '-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.json';
@@ -71,7 +72,7 @@ window.__d2StartCollector = async () => {
   try {
     const nick = (location.pathname.match(/^\/users\/([^\/?#]+)/) || [])[1];
     if (!nick) throw new Error('Открой страницу СВОЕГО профиля: drive2.ru/users/НИК/');
-    logDebug('start', { v: SCRIPT_VERSION, ua: navigator.userAgent, href: location.href, nick: nick });
+    logDebug('start', { v: SCRIPT_VERSION, build: SCRIPT_BUILD, ua: navigator.userAgent, href: location.href, nick: nick });
     const PROGRESS_KEY = 'd2_mutuals_progress_' + nick.toLowerCase();
     let INCLUDE_FORMER = false;
     const DEEP_MODE = await new Promise(resolve => {
@@ -86,10 +87,10 @@ window.__d2StartCollector = async () => {
       fastDesc.textContent = 'Взаимность по машинам гаража — 15–30 сек.';
       fastDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
       const deepBtn = document.createElement('button');
-      deepBtn.textContent = '🔍 Глубокий анализ (активность и БЖ)';
+      deepBtn.textContent = '🔍 Глубокий анализ (визиты и БЖ)';
       deepBtn.style.cssText = 'margin-top:8px;font:13px system-ui;padding:8px 12px;display:block;width:100%;background:#1c2130;color:#e8ecf3;border:1px solid #262b35;border-radius:8px;font-weight:600;cursor:pointer';
       const deepDesc = document.createElement('div');
-      deepDesc.textContent = '+ даты постов и визитов. До 150 новых машин за раз, с кэшем 14 дней.';
+      deepDesc.textContent = '+ визиты и БЖ. До 150 новых машин за раз, с кэшем 14 дней.';
       deepDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
       const cdEl = document.createElement('div');
       cdEl.textContent = 'Автозапуск обычного сбора через 20 сек...';
@@ -128,6 +129,52 @@ window.__d2StartCollector = async () => {
     } else {
       say('⚡ Обычный сбор запущен — прогресс показываю здесь. Прямую ссылку на отчёт дам в конце.');
     }
+    /* ===== Статус визита (Онлайн / Был/Была … назад) — единые утилиты (v0.16beta) ===== */
+    const MON = { 'января': 0, 'февраля': 1, 'марта': 2, 'апреля': 3, 'мая': 4, 'июня': 5, 'июля': 6, 'августа': 7, 'сентября': 8, 'октября': 9, 'ноября': 10, 'декабря': 11 };
+    /* Возвращает число месяцев с последнего визита по категориям: 0 — сегодня/вчера/дни/недели, 1 — больше месяца, ≥2 — 2 месяца и более, 12+ — годы */
+    const relToMonths = s => {
+      s = String(s || '').toLowerCase().trim();
+      if (!s) return null;
+      if (/онлайн/.test(s)) return 0;
+      if (/сегодня|вчера|только что/.test(s)) return 0;
+      const m = s.match(/(\d+)\s*(секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)/);
+      if (m) {
+        const n = parseInt(m[1], 10), u = m[2];
+        if (/сек|минут|мин|час/.test(u)) return 0;
+        if (/дн|день|дня|дней/.test(u)) return 0;
+        if (/недел/.test(u)) return 0;
+        if (/месяц/.test(u)) return n >= 1 ? n : null;
+        return n * 12;
+      }
+      if (/больше месяца|более месяца/.test(s)) return 1;
+      if (/полгода/.test(s)) return 6;
+      if (/более года|больше года|года? назад|лет назад/.test(s)) return 12;
+      const a = s.match(/(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+(\d{4}))?/);
+      if (a) {
+        const now = new Date();
+        const y = a[3] ? parseInt(a[3], 10) : now.getFullYear();
+        let d = new Date(y, MON[a[2]], parseInt(a[1], 10));
+        if (!a[3] && d > now) d = new Date(y - 1, MON[a[2]], parseInt(a[1], 10));
+        const days = (now - d) / (24 * 3600 * 1000);
+        if (days <= 30) return 0;
+        if (days <= 60) return 1;
+        return Math.max(2, Math.round(days / 30.44));
+      }
+      return null;
+    };
+    /* Выжимает из текста карточки/профиля строку статуса («Была 2 месяца назад», «Был на сайте больше месяца назад», «Онлайн»).
+       Учитывает оба рода: Был[аи]? (была, был). Возвращает '' если надёжного статуса нет. */
+    const visitInfo = txt => {
+      const t = String(txt || '');
+      if (/\bонлайн\b/i.test(t)) return 'Онлайн';
+      const mFull = t.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
+      const mShort = mFull ? null : t.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
+      const m = mFull || mShort;
+      if (!m) return '';
+      const rest = mFull ? mFull[1] : String(m[0]).replace(/^Был[аи]?\s+/i, '');
+      if (relToMonths(rest) == null) return '';
+      return m[0].replace(/\s+/g, ' ').trim();
+    };
     const parseHtmlDoc = (html, mode) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const more = doc.querySelector('[data-action="subscribe.more"]');
@@ -151,12 +198,20 @@ window.__d2StartCollector = async () => {
           if (!ua || !oa) return;
           const u = ua.getAttribute('href') || '';
           const former = /бывш/i.test(card.textContent || '') ? ' | former' : '';
-          if (!m.has(u.toLowerCase())) m.set(u.toLowerCase(), (oa.textContent || '').trim() + ' | ' + (oa.getAttribute('href') || '') + ' | ' + (tt ? tt.textContent.trim() : '') + ' | ' + u + former);
+          const ownWrap = oa.closest('.c-car-card-sa__owner') || oa.parentElement;
+          const vi = visitInfo(ownWrap ? (ownWrap.textContent || '') : (card.textContent || ''));
+          if (!m.has(u.toLowerCase())) m.set(u.toLowerCase(), (oa.textContent || '').trim() + ' | ' + (oa.getAttribute('href') || '') + ' | ' + (tt ? tt.textContent.trim() : '') + ' | ' + u + former + (vi ? ' | ' + vi : ''));
         });
         return [...m.values()];
       }
       const m = new Map();
-      namesIn(doc).forEach(a => { const h = a.getAttribute('href'); if (h && !m.has(h)) m.set(h, a.textContent.trim()); });
+      namesIn(doc).forEach(a => {
+        const h = a.getAttribute('href');
+        if (!h || m.has(h)) return;
+        const wrap = a.closest('.subs-user') || a.parentElement;
+        const vi = visitInfo(wrap ? (wrap.textContent || '') : '');
+        m.set(h, a.textContent.trim() + (vi ? ' | ' + vi : ''));
+      });
       return [...m.entries()].map(kv => kv[1] + ' | ' + kv[0]);
     };
     async function listViaFrame(url, label, mode) {
@@ -317,30 +372,6 @@ window.__d2StartCollector = async () => {
       let deepCache = {};
       try { deepCache = JSON.parse(localStorage.getItem(DEEP_KEY) || '{}'); } catch (e) {}
       const saveDeep = () => { try { localStorage.setItem(DEEP_KEY, JSON.stringify(deepCache)); } catch (e) { console.warn('[D2 Deep] сохранение кэша не удалось:', e); } };
-      const MON = { 'января': 0, 'февраля': 1, 'марта': 2, 'апреля': 3, 'мая': 4, 'июня': 5, 'июля': 6, 'августа': 7, 'сентября': 8, 'октября': 9, 'ноября': 10, 'декабря': 11 };
-      const relToMonths = s => {
-        s = String(s || '').toLowerCase().trim();
-        if (!s) return null;
-        if (/сегодня|вчера|только что/.test(s)) return 0;
-        const m = s.match(/(\d+)\s*(секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)/);
-        if (m) {
-          const n = parseInt(m[1], 10), u = m[2];
-          if (/сек|минут|мин|час/.test(u)) return 0;
-          if (/дн|день|дня|дней/.test(u)) return Math.round(n / 30 * 10) / 10;
-          if (/недел/.test(u)) return Math.round(n / 4.3 * 10) / 10;
-          if (/месяц/.test(u)) return n;
-          return n * 12;
-        }
-        const a = s.match(/(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+(\d{4}))?/);
-        if (a) {
-          const now = new Date();
-          let y = a[3] ? parseInt(a[3], 10) : now.getFullYear();
-          let d = new Date(y, MON[a[2]], parseInt(a[1], 10));
-          if (!a[3] && d > now) d = new Date(y - 1, MON[a[2]], parseInt(a[1], 10));
-          return Math.max(0, Math.round((now - d) / (30.44 * 24 * 3600 * 1000) * 10) / 10);
-        }
-        return null;
-      };
       const keyOfUrl = u => String(u || '').toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
       const NEW_LIMIT = 150;
       let newCount = 0, limitReached = false, cacheHits = 0;
@@ -349,6 +380,11 @@ window.__d2StartCollector = async () => {
       const mutualSet = new Set();
       (followers || []).forEach(l => mutualSet.add(keyOfUrl(l.split(' | ')[1] || l)));
       (carsDone || []).forEach(c => (c.nicks || []).forEach(l => mutualSet.add(keyOfUrl(l.split(' | ')[1] || l))));
+      /* Статусы визитов, собранные прямо из списков (following/followers/carsfollowing),
+         чтобы не тратить запрос профиля в deep-режиме. Поле visitRaw в carFollowing — 6-е поле, в following/followers — 3-е. */
+      const knownVisit = new Map();
+      (carFollow || []).forEach(l => { const pp = l.split(' | '); const vk = keyOfUrl(pp[1] || ''); if (vk && pp[5]) knownVisit.set(vk, pp[5].trim()); });
+      (following || []).concat(followers || []).forEach(l => { const pp = l.split(' | '); const vk = keyOfUrl(pp[1] || ''); if (vk && pp[2] && !knownVisit.has(vk)) knownVisit.set(vk, pp[2].trim()); });
       const order = carFollow.map((line, i) => {
         const parts = line.split(' | ');
         return { i, mutual: mutualSet.has(keyOfUrl(parts[1] || '')) };
@@ -407,21 +443,9 @@ window.__d2StartCollector = async () => {
               const bj = txt.match(/Бортжурнал\s*(\d+)/);
               const bjSeen = txt.indexOf('Бортжурнал') >= 0;
               const postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || (bjSeen ? 0 : null));
-              let monthsAgo = null;
-              try {
-                const times = Array.from(doc.querySelectorAll('time[datetime]')).map(t => new Date(t.getAttribute('datetime')).getTime()).filter(x => !isNaN(x) && x <= Date.now());
-                if (times.length) monthsAgo = Math.max(0, Math.round((Date.now() - Math.max.apply(null, times)) / (30 * 24 * 3600 * 1000)));
-              } catch (e2) {}
-              if (monthsAgo == null) {
-                const bjIdx = txt.indexOf('Бортжурнал');
-                const seg = bjIdx >= 0 ? txt.slice(bjIdx, bjIdx + 2500) : txt;
-                const rel = seg.match(/(\d+\s*(?:секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)[^а-я]{0,10}(?:назад)?)/i);
-                const abs = seg.match(/\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{4})?/);
-                monthsAgo = relToMonths(rel ? rel[1] : (abs ? abs[0] : ''));
-              }
-              if (!former && postsCount == null && monthsAgo == null) logDebug('deep_empty_parse', { url: carUrl, fragment: (txt || '').slice(0, 1500) });
-              console.log('[D2 Deep]', carUrl, { isFormer: former, postsCount: postsCount, monthsAgo: monthsAgo });
-              cd = { checkedAt: Date.now(), isFormer: former, postsCount: postsCount, monthsAgo: monthsAgo };
+              if (!former && postsCount == null) logDebug('deep_empty_parse', { url: carUrl, fragment: (txt || '').slice(0, 1500) });
+              console.log('[D2 Deep]', carUrl, { isFormer: former, postsCount: postsCount });
+              cd = { checkedAt: Date.now(), isFormer: former, postsCount: postsCount };
               deepCache[carUrl] = cd;
               saveDeep();
               newCount++;
@@ -430,19 +454,31 @@ window.__d2StartCollector = async () => {
               cd = null;
             }
           }
-          rec.cars[carUrl] = cd ? { isFormer: !!cd.isFormer || fromCard, postsCount: cd.postsCount, monthsAgo: cd.monthsAgo } : { isFormer: fromCard, postsCount: null, monthsAgo: null };
+          rec.cars[carUrl] = cd ? { isFormer: !!cd.isFormer || fromCard, postsCount: cd.postsCount } : { isFormer: fromCard, postsCount: null };
         }
         if (stopFlag) break;
         if (rec.visitMonthsAgo === null) {
           let od = deepCache['u:' + ownKey];
-          if (!od || Date.now() - (od.checkedAt || 0) > DEEP_TTL) {
+          const freshOd = od && Date.now() - (od.checkedAt || 0) <= DEEP_TTL;
+          if (freshOd) { cacheHits++; }
+          else if (knownVisit.get(ownKey)) {
+            /* Статус уже собран из списков — запрос профиля не нужен */
+            od = { checkedAt: Date.now(), visitMonthsAgo: relToMonths(knownVisit.get(ownKey)), visitRaw: knownVisit.get(ownKey) };
+            deepCache['u:' + ownKey] = od;
+            saveDeep();
+            cacheHits++;
+            logDebug('deep_visit_from_list', { url: ownKey, raw: od.visitRaw });
+          } else {
             try {
               const html2 = await deepFetch('https://www.drive2.ru' + ownKey);
               const doc2 = new DOMParser().parseFromString(html2, 'text/html');
               const txt2 = doc2.body ? doc2.body.innerText : '';
-              const vm = txt2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
-              const od2 = { checkedAt: Date.now(), visitMonthsAgo: /онлайн/i.test(txt2) ? 0 : (vm ? relToMonths(vm[1]) : null) };
-              if (!vm && !/онлайн/i.test(txt2)) logDebug('deep_visit_null', { url: ownKey, fragment: (txt2 || '').slice(0, 1500) });
+              const isOn = /онлайн/i.test(txt2);
+              const vmFull = txt2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
+              const vmShort = vmFull ? null : txt2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
+              const vmRaw = isOn ? 'Онлайн' : (vmFull ? vmFull[0].replace(/\s+/g, ' ').trim() : (vmShort ? vmShort[0].replace(/\s+/g, ' ').trim() : ''));
+              const od2 = { checkedAt: Date.now(), visitMonthsAgo: isOn ? 0 : (vmFull ? relToMonths(vmFull[1]) : (vmShort ? relToMonths(vmShort[1]) : null)), visitRaw: vmRaw || null };
+              if (!vmRaw) logDebug('deep_visit_null', { url: ownKey, fragment: (txt2 || '').slice(0, 1500) });
               console.log('[D2 Deep]', ownKey, od2);
               od = od2;
               deepCache['u:' + ownKey] = od;
@@ -451,8 +487,8 @@ window.__d2StartCollector = async () => {
               if (stopFlag) break;
               od = null;
             }
-          } else { cacheHits++; }
-          if (od) { rec.visitMonthsAgo = od.visitMonthsAgo; rec.checkedAt = Math.max(rec.checkedAt, od.checkedAt || 0); }
+          }
+          if (od) { rec.visitMonthsAgo = od.visitMonthsAgo; if (od.visitRaw) rec.visitRaw = od.visitRaw; rec.checkedAt = Math.max(rec.checkedAt, od.checkedAt || 0); }
         }
         checked++;
         say('В кэше: ' + cachedCount + ' · Новых: ' + newCount + ' / ' + NEW_LIMIT + ' (осталось: ' + Math.max(0, order.length - checked) + ')');

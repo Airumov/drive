@@ -127,7 +127,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1>Drive2 Mutuals <span class="vbadge">v0.15beta · Local &amp; Private</span></h1>
+<h1>Drive2 Mutuals <span class="vbadge">v0.16beta · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <section class="card">
@@ -176,7 +176,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.15beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.16beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#">🔖 Drive2: собрать списки</a>
@@ -233,7 +233,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const SCRIPT_VERSION = '0.15beta';
+const APP_VERSION = '0.16beta';
+const SCRIPT_BUILD = 16;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
@@ -317,7 +318,7 @@ function parseCarLines(text) {
     l = l.trim();
     if (!l || l[0] === '#') return;
     const p = l.split(' | ').map(s => s.trim());
-    if (p.length >= 4) out.push({ n: p[0], h: p[1], c: p[2], u: p[3], f: (p[4] || '').indexOf('former') >= 0 ? 1 : 0 });
+    if (p.length >= 4) out.push({ n: p[0], h: p[1], c: p[2], u: p[3], f: (p[4] || '').indexOf('former') >= 0 ? 1 : 0, v: (p[5] || '').trim() });
     else out.push({ n: p[0] || '', h: '/users/' + (p[0] || '').toLowerCase() + '/', c: p[1] || '', u: p[2] || '', f: 0 });
   });
   return out;
@@ -328,8 +329,8 @@ function parseLines(text) {
   (text || '').split(/\r?\n/).forEach(l => {
     l = l.trim();
     if (!l || l[0] === '#') return;
-    const i = l.indexOf(' | ');
-    if (i > 0) out.push({ n: l.slice(0, i).trim(), h: l.slice(i + 3).trim() });
+    const p = l.split(' | ').map(s => s.trim());
+    if (p.length >= 2) out.push({ n: p[0], h: p[1] || '', v: p[2] || '' });
     else out.push({ n: l, h: '' });
   });
   return out;
@@ -469,8 +470,8 @@ document.addEventListener('click', e => {
 /* ============ ИМПОРТ / ЭКСПОРТ ============ */
 function normalizeImport(data) {
   const asArr = v => Array.isArray(v) ? v : (v ? String(v).split(/\r?\n/) : []);
-  const conv = arr => asArr(arr).map(x => typeof x === 'string' ? x : (x.n + (x.h ? ' | ' + x.h : '')));
-  const convC = arr => asArr(arr).map(x => typeof x === 'string' ? x : (x.n + ' | ' + (x.h || '/users/' + (x.n || '').toLowerCase() + '/') + ' | ' + (x.c || '') + ' | ' + (x.u || '') + (x.f ? ' | former' : '')));
+  const conv = arr => asArr(arr).map(x => typeof x === 'string' ? x : (x.n + (x.h ? ' | ' + x.h : '') + (x.v ? ' | ' + x.v : '')));
+  const convC = arr => asArr(arr).map(x => typeof x === 'string' ? x : (x.n + ' | ' + (x.h || '/users/' + (x.n || '').toLowerCase() + '/') + ' | ' + (x.c || '') + ' | ' + (x.u || '') + (x.f ? ' | former' : '') + (x.v ? ' | ' + x.v : '')));
   return {
     profile: data.profile || '',
     following: conv(data.following).join('\n'),
@@ -488,7 +489,7 @@ function applyData(d) {
   state.cars = d.cars || [];
   if (d.deep && Object.keys(d.deep).length) state.deep = Object.assign({}, state.deep || {}, d.deep);
   state.deepMeta = { remainingDeepCount: d.remainingDeepCount || 0, deepNewChecked: d.deepNewChecked || 0, deepMode: !!d.deepMode, deepCacheHits: d.deepCacheHits || 0 };
-  try { const wv = $('#warnVersion'); if (wv) wv.classList.toggle('hidden', String(d.scriptVersion || '') === SCRIPT_VERSION); } catch (e) {}
+  try { const wv = $('#warnVersion'); if (wv) wv.classList.toggle('hidden', String(d.scriptVersion || '') === APP_VERSION); } catch (e) {}
   renderCars(); updateCounts(); save(); compute();
 }
 async function handleFile(file) {
@@ -507,7 +508,7 @@ const drop = $('#drop');
 drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
 
 $('#export').onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: 'drive2-mutuals', v: 1, profile: $('#profile').value, following: parseLines($('#tFollowing').value), followers: parseLines($('#tFollowers').value), carFollowing: parseCarLines($('#tCarFollowing').value).map(e => e.n + ' | ' + e.h + ' | ' + e.c + ' | ' + e.u + (e.f ? ' | former' : '')), cars: state.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data).map(x => x.n + ' | ' + x.h) })), deep: state.deep || {} }, null, 1)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'drive2-mutuals', v: 1, profile: $('#profile').value, following: parseLines($('#tFollowing').value), followers: parseLines($('#tFollowers').value), carFollowing: parseCarLines($('#tCarFollowing').value).map(e => e.n + ' | ' + e.h + ' | ' + e.c + ' | ' + e.u + (e.f ? ' | former' : '') + (e.v ? ' | ' + e.v : '')), cars: state.cars.map(c => ({ name: c.name, url: c.url, nicks: parseLines(c.data).map(x => x.n + ' | ' + x.h + (x.v ? ' | ' + x.v : '')) })), deep: state.deep || {} }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'drive2-mutuals-export.json';
@@ -589,8 +590,8 @@ function compute() {
   const fset = new Set(followers.map(keyOf));
   const subSet = new Set(following.map(keyOf));
   const nameOf = new Map();
-  following.forEach(s => nameOf.set(keyOf(s), { n: s.n, h: s.h || ('/users/' + s.n.toLowerCase() + '/') }));
-  carF.forEach(e => { const k = carKeyOf(e); if (!nameOf.has(k)) nameOf.set(k, { n: e.n, h: carKeyOf(e) }); });
+  following.forEach(s => nameOf.set(keyOf(s), { n: s.n, h: s.h || ('/users/' + s.n.toLowerCase() + '/'), v: s.v || '' }));
+  carF.forEach(e => { const k = carKeyOf(e); if (!nameOf.has(k)) nameOf.set(k, { n: e.n, h: carKeyOf(e), v: e.v || '' }); });
   const heReadsMyCars = new Map();
   cars.forEach(c => c.set.forEach(k => { if (!heReadsMyCars.has(k)) heReadsMyCars.set(k, []); heReadsMyCars.get(k).push(c.name); }));
   const iReadHisCars = new Map();
@@ -613,7 +614,7 @@ function compute() {
   const revCars = new Map();
   heReadsMyCars.forEach((names, k) => { if (!allKeys.has(k)) revCars.set(k, names); });
   const revCarInfo = [];
-  cars.forEach(c => parseLines(c.data).forEach(x => { const k = keyOf(x); if (revCars.has(k) && !revCarInfo.find(v => v.k === k)) revCarInfo.push({ k, n: x.n, h: x.h || k, mine: revCars.get(k) }); }));
+  cars.forEach(c => parseLines(c.data).forEach(x => { const k = keyOf(x); if (revCars.has(k) && !revCarInfo.find(v => v.k === k)) revCarInfo.push({ k, n: x.n, h: x.h || k, mine: revCars.get(k), v: x.v || '' }); }));
   const revProf = followers.filter(f => { const k = keyOf(f); return !allKeys.has(k) && !revCars.has(k); });
   const deep = state.deep || {};
   const normKey = u => String(u || '').toLowerCase().replace(/\/+$/, '');
@@ -635,8 +636,8 @@ const openSecs = {}, expandedSecs = {};
 const FTAGS = [
   { id: 'former', label: 'Бывшие авто' },
   { id: 'lowposts', label: 'Пустой БЖ (≤ 2 записей)' },
-  { id: 'oldpost', label: 'Нет постов > 6 мес.' },
-  { id: 'inactive', label: 'Не заходил > 6 мес.' }
+  { id: 'out1', label: 'Нет > 1 мес.' },
+  { id: 'out2', label: 'Нет ≥ 2 мес.' }
 ];
 const activeTags = {};
 let lastTagCounts = null;
@@ -644,7 +645,7 @@ function renderFilterTags(counts) {
   const host = $('#filterTags');
   if (!host) return;
   if (counts) lastTagCounts = counts;
-  const deepActive = (state.deepMeta || {}).deepMode || Object.keys(state.deep || {}).length > 0 || !!(lastTagCounts && (lastTagCounts.former || lastTagCounts.lowposts || lastTagCounts.oldpost || lastTagCounts.inactive));
+  const deepActive = (state.deepMeta || {}).deepMode || Object.keys(state.deep || {}).length > 0 || !!(lastTagCounts && (lastTagCounts.former || lastTagCounts.lowposts || lastTagCounts.out1 || lastTagCounts.out2));
   if (!deepActive) { host.classList.add('hidden'); host.innerHTML = ''; return; }
   const allOn = FTAGS.every(t => !activeTags[t.id]);
   host.classList.remove('hidden');
@@ -659,23 +660,54 @@ function fmtMonths(m) {
   const n = Math.round(m / 12);
   return n + ' ' + ruYears(n);
 }
+function visitToMonths(s) {
+  s = String(s || '').toLowerCase().trim();
+  if (!s) return null;
+  if (/онлайн/.test(s)) return 0;
+  if (/сегодня|вчера|только что/.test(s)) return 0;
+  const m = s.match(/(\d+)\s*(секунд|секунды|сек|минут|минуты|мин|часов|часа|час|дней|дня|день|недель|недели|неделю|месяцев|месяца|месяц|годов|года|год|лет)/);
+  if (m) {
+    const n = parseInt(m[1], 10), u = m[2];
+    if (/сек|минут|мин|час/.test(u)) return 0;
+    if (/дн|день|дня|дней/.test(u)) return 0;
+    if (/недел/.test(u)) return 0;
+    if (/месяц/.test(u)) return n >= 1 ? n : null;
+    return n * 12;
+  }
+  if (/больше месяца|более месяца/.test(s)) return 1;
+  if (/полгода/.test(s)) return 6;
+  if (/более года|больше года|года? назад|лет назад/.test(s)) return 12;
+  const MI = { 'января': 0, 'февраля': 1, 'марта': 2, 'апреля': 3, 'мая': 4, 'июня': 5, 'июля': 6, 'августа': 7, 'сентября': 8, 'октября': 9, 'ноября': 10, 'декабря': 11 };
+  const a = s.match(/(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+(\d{4}))?/);
+  if (a) {
+    const now = new Date();
+    const y = a[3] ? parseInt(a[3], 10) : now.getFullYear();
+    let d = new Date(y, MI[a[2]], parseInt(a[1], 10));
+    if (!a[3] && d > now) d = new Date(y - 1, MI[a[2]], parseInt(a[1], 10));
+    const days = (now - d) / (24 * 3600 * 1000);
+    if (days <= 30) return 0;
+    if (days <= 60) return 1;
+    return Math.max(2, Math.round(days / 30.44));
+  }
+  return null;
+}
+const shortVisit = raw => String(raw || '').replace(/на сайте\s+/i, '').replace(/\s(месяцев|месяца|месяц)\s+назад/i, ' мес. назад');
 function deepBadge(x) {
   const d = x.d;
-  if (!d) return '';
-  const cs = d.cars ? Object.values(d.cars) : [];
+  if (!d && !x.v) return '';
+  const cs = d && d.cars ? Object.values(d.cars) : [];
   const parts = [];
-  if (cs.some(c => c.isFormer)) parts.push('Бывшая');
-  const pcs = cs.map(c => c.postsCount).filter(v => v != null);
-  if (pcs.length) {
-    const mn = Math.min.apply(null, pcs);
-    parts.push(mn === 0 ? 'БЖ пуст' : 'БЖ: ' + mn);
+  if (d) {
+    if (cs.some(c => c.isFormer)) parts.push('Бывшая');
+    const pcs = cs.map(c => c.postsCount).filter(v => v != null);
+    if (pcs.length) {
+      const mn = Math.min.apply(null, pcs);
+      parts.push(mn === 0 ? 'БЖ пуст' : 'БЖ: ' + mn);
+    }
   }
-  const ops = cs.filter(c => c.monthsAgo != null).map(c => c.monthsAgo);
-  if (ops.length) {
-    const mx = Math.max.apply(null, ops);
-    parts.push('Пост: ' + (mx < 1 ? 'недавно' : fmtMonths(mx) + ' назад'));
-  }
-  if (d.visitMonthsAgo != null) parts.push('Был ' + (d.visitMonthsAgo < 1 ? 'недавно' : fmtMonths(d.visitMonthsAgo) + ' назад'));
+  if (d && d.visitRaw) parts.push(shortVisit(d.visitRaw));
+  else if (d && d.visitMonthsAgo != null) parts.push('Был ' + (d.visitMonthsAgo < 1 ? 'недавно' : fmtMonths(d.visitMonthsAgo) + ' назад'));
+  else if (x.v) parts.push(shortVisit(x.v));
   return parts.length ? ' <span class="deepbadge">' + esc(parts.slice(0, 3).join(' · ')) + '</span>' : '';
 }
 const prettyCar = s => {
@@ -713,25 +745,27 @@ function renderReport(r) {
   renderCarTabs();
   const marks = loadMarks();
   r.s1.forEach(x => x.sec = 's1'); r.s2.forEach(x => x.sec = 's2'); r.s3.forEach(x => x.sec = 's3'); r.s4a.forEach(x => x.sec = 's4a'); r.s4b.forEach(x => x.sec = 's4b'); r.s5.forEach(x => x.sec = 's5'); r.revCar.forEach(x => x.sec = 's6a'); r.revProf.forEach(x => x.sec = 's6b');
-  const tc = { former: 0, lowposts: 0, oldpost: 0, inactive: 0 };
+  const tc = { former: 0, lowposts: 0, out1: 0, out2: 0 };
   [].concat(r.s1, r.s2, r.s3, r.s4a, r.s4b, r.s5).forEach(x => {
     const cs = (x.d && x.d.cars) ? Object.values(x.d.cars) : [];
     if (cs.some(c => c.isFormer)) tc.former++;
     if (cs.some(c => c.postsCount != null && c.postsCount <= 2)) tc.lowposts++;
-    if (cs.some(c => c.monthsAgo != null && c.monthsAgo > 6)) tc.oldpost++;
-    if (x.d && x.d.visitMonthsAgo != null && x.d.visitMonthsAgo > 6) tc.inactive++;
+    const vm = x.d ? x.d.visitMonthsAgo : (x.v ? visitToMonths(x.v) : null);
+    if (vm === 1) tc.out1++;
+    if (vm != null && vm >= 2) tc.out2++;
   });
   renderFilterTags(tc);
   const q = (searchFilter || '').trim().toLowerCase();
   const hay = x => ((x.n || '') + ' ' + (x.his || []).map(prettyCar).join(' ') + ' ' + (x.mine || []).map(prettyCar).join(' ')).toLowerCase();
   const matchCar = x => !carFilter || (x.mine || []).indexOf(carFilter) >= 0;
   const anyTag = () => FTAGS.some(t => activeTags[t.id]);
+  const vmOf = x => x.d ? x.d.visitMonthsAgo : (x.v ? visitToMonths(x.v) : null);
   const deepOk = x => {
     const d = x.d || {}, cs = d.cars ? Object.values(d.cars) : [];
     if (activeTags.former && !cs.some(c => c.isFormer)) return false;
     if (activeTags.lowposts && !cs.some(c => c.postsCount != null && c.postsCount <= 2)) return false;
-    if (activeTags.oldpost && !cs.some(c => c.monthsAgo != null && c.monthsAgo > 6)) return false;
-    if (activeTags.inactive && !(d.visitMonthsAgo != null && d.visitMonthsAgo > 6)) return false;
+    if (activeTags.out1 && vmOf(x) !== 1) return false;
+    if (activeTags.out2 && !(vmOf(x) != null && vmOf(x) >= 2)) return false;
     return true;
   };
   const F = arr => {
