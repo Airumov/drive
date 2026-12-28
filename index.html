@@ -13,9 +13,8 @@
 <style>
 :root{--bg:#f3f5f8;--panel:rgba(255,255,255,.82);--panel-2:rgba(255,255,255,.65);--line:rgba(15,23,42,.08);--line-top:rgba(255,255,255,.9);--text:#0f172a;--muted:#475569;--accent:#f59e0b;--accent-soft:rgba(245,158,11,.18);--accent2:#3b82f6;--ok:#10b981;--bad:#ef4444;--r-lg:22px;--r-md:14px;--r-btn:12px;--ease:cubic-bezier(.16,1,.3,1);--mono:'JetBrains Mono',ui-monospace,Consolas,monospace;--card-shadow:0 12px 32px -8px rgba(15,23,42,.08),0 2px 6px -1px rgba(15,23,42,.04)}
 *{box-sizing:border-box}
-html{background:var(--bg);overflow-y:scroll;scrollbar-gutter:stable}
-body{margin:0;color:var(--text);font:16px/1.55 'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background-color:var(--bg);background-image:radial-gradient(circle at 50% 0%,rgba(245,158,11,.10),transparent 60%);background-repeat:no-repeat;background-attachment:fixed}
-html,body{min-height:100%}
+html{margin:0;min-height:100vh;min-height:100dvh;background-color:var(--bg);background-image:radial-gradient(circle at 50% 0%,rgba(245,158,11,.10),transparent 60%);background-repeat:no-repeat;background-attachment:fixed;overflow-y:scroll;scrollbar-gutter:stable}
+body{margin:0;color:var(--text);font:16px/1.55 'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;min-height:100vh;min-height:100dvh;background:transparent}
 .wrap{max-width:760px;margin:0 auto;padding:20px 16px 44px}
 h1{font-size:clamp(26px,5vw,34px);font-weight:800;letter-spacing:-.02em;margin:14px 0 6px;color:#0f172a;background:none}
 @supports not ((-webkit-background-clip:text) or (background-clip:text)){h1{color:#0f172a;background:none}}
@@ -104,9 +103,9 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 .acc-head.small{color:var(--muted);font-size:13px}
 .acc-head.small:hover{color:var(--text)}
 .acc-arrow{display:inline-block;color:var(--accent);font-size:11px;line-height:1;flex-shrink:0;transition:transform .25s ease}
-.acc.open .acc-arrow{transform:rotate(90deg)}
+.acc.open>.acc-head .acc-arrow{transform:rotate(90deg)}
 .acc-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.16,1,.3,1),opacity .25s ease;opacity:0}
-.acc.open .acc-body{grid-template-rows:1fr;opacity:1}
+.acc.open>.acc-body{grid-template-rows:1fr;opacity:1}
 .acc-inner{overflow:hidden;min-height:0;padding:2px 14px 12px}
 /* Плавные аккордеоны главной (v0.22beta): обычные div.acc + кнопка .acc-head — без <details>/<summary>,
    которые конфликтуют с grid-анимацией; .acc-inner{min-height:0;overflow:hidden} обязательно, иначе закрытая
@@ -146,7 +145,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1>Drive2 Mutuals <span class="vbadge">v0.22beta · Local &amp; Private</span></h1>
+<h1>Drive2 Mutuals <span class="vbadge">v0.23beta · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <div class="card hidden" id="lastCard" style="padding:14px 16px">
@@ -204,7 +203,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.22beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.23beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#">🔖 Drive2: собрать списки</a>
@@ -264,8 +263,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.22beta';
-const SCRIPT_BUILD = 22;
+const APP_VERSION = '0.23beta';
+const SCRIPT_BUILD = 23;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
