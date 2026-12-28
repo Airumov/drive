@@ -127,7 +127,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1>Drive2 Mutuals <span class="vbadge">v0.17beta · Local &amp; Private</span></h1>
+<h1>Drive2 Mutuals <span class="vbadge">v0.18beta · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <section class="card">
@@ -164,9 +164,18 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
   </details>
 </section>
 
+<div class="card hidden" id="lastCard" style="padding:14px 16px">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <button class="warn" id="lastOpen" style="margin:0">📊 Открыть последний отчёт</button>
+    <span class="small" id="lastInfo"></span>
+    <button class="ghost" id="lastClear" title="Удалить сохранённый отчёт из памяти приложения">🗑</button>
+  </div>
+</div>
+
 <div class="hidden" id="diffBox"></div>
 <div class="hidden" id="resultTools">
   <div class="toolrow">
+    <button class="ghost" id="backHome" style="margin:0">← На главную</button>
     <input id="searchBox" placeholder="Поиск по нику или модели авто…">
   </div>
   <div class="ctabs" id="carTabs"></div>
@@ -176,7 +185,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.17beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.18beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#">🔖 Drive2: собрать списки</a>
@@ -233,8 +242,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.17beta';
-const SCRIPT_BUILD = 17;
+const APP_VERSION = '0.18beta';
+const SCRIPT_BUILD = 18;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
@@ -312,6 +321,7 @@ if (bmEl) {
 }
 /* ============ СОСТОЯНИЕ ============ */
 let state = { profile: '', following: '', followers: '', carFollowing: '', cars: [], deep: {} };
+let lastSavedAt = 0, lastSavedNick = '';
 function parseCarLines(text) {
   const out = [];
   (text || '').split(/\r?\n/).forEach(l => {
@@ -362,7 +372,7 @@ const keyOf = x => x.h ? x.h.toLowerCase() : ('/users/' + x.n.toLowerCase() + '/
 const linkOf = x => x.h || ('/users/' + x.n.toLowerCase() + '/');
 
 function save() {
-  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, carFollowing: $('#tCarFollowing').value, cars: state.cars, deep: state.deep || {}, deepMeta: state.deepMeta || {} })); } catch (e) {}
+  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, carFollowing: $('#tCarFollowing').value, cars: state.cars, deep: state.deep || {}, deepMeta: state.deepMeta || {}, savedAt: lastSavedAt || 0, nick: lastSavedNick || '', scriptVersion: APP_VERSION })); } catch (e) {}
 }
 function load() {
   try {
@@ -375,6 +385,8 @@ function load() {
     state.cars = d.cars || [];
     state.deep = d.deep || {};
     state.deepMeta = d.deepMeta || {};
+    lastSavedAt = d.savedAt || 0;
+    lastSavedNick = d.nick || '';
     renderCars();
     updateCounts();
   } catch (e) {}
@@ -505,6 +517,8 @@ function normalizeImport(data) {
   };
 }
 function applyData(d) {
+  const dm = d.deepMeta || {};
+  if (d.remainingDeepCount == null && (dm.remainingDeepCount || dm.deepMode || dm.deepCacheHits || dm.deepNewChecked)) d = Object.assign({}, d, { remainingDeepCount: dm.remainingDeepCount || 0, deepNewChecked: dm.deepNewChecked || 0, deepMode: !!dm.deepMode, deepCacheHits: dm.deepCacheHits || 0, scriptVersion: d.scriptVersion || APP_VERSION });
   $('#profile').value = d.profile ? (d.profile.startsWith('http') ? d.profile : 'https://www.drive2.ru/users/' + d.profile + '/') : '';
   $('#tFollowing').value = d.following || '';
   $('#tFollowers').value = d.followers || '';
@@ -513,6 +527,8 @@ function applyData(d) {
   if (d.deep && Object.keys(d.deep).length) state.deep = Object.assign({}, state.deep || {}, d.deep);
   state.deepMeta = { remainingDeepCount: d.remainingDeepCount || 0, deepNewChecked: d.deepNewChecked || 0, deepMode: !!d.deepMode, deepCacheHits: d.deepCacheHits || 0 };
   try { const wv = $('#warnVersion'); if (wv) wv.classList.toggle('hidden', String(d.scriptVersion || '') === APP_VERSION); } catch (e) {}
+  lastSavedAt = Date.now();
+  lastSavedNick = (String(d.profile || '').match(/users\/([^\/?#]+)/) || [])[1] || '';
   renderCars(); updateCounts(); save(); compute();
 }
 async function handleFile(file) {
@@ -543,10 +559,48 @@ $('#clear').onclick = () => {
   state = { profile: '', following: '', followers: '', carFollowing: '', cars: [], deep: {}, deepMeta: {} };
   $('#profile').value = ''; $('#tFollowing').value = ''; $('#tFollowers').value = ''; $('#tCarFollowing').value = '';
   renderCars(); updateCounts(); $('#result').classList.add('hidden'); $('#resultTools').classList.add('hidden'); $('#diffBox').classList.add('hidden');
+  lastSavedAt = 0; lastSavedNick = '';
   const wv2 = $('#warnVersion');
   if (wv2) wv2.classList.add('hidden');
   const sp = $('#supportCard');
   if (sp) sp.classList.remove('hidden');
+  updateLastReportCard();
+};
+
+/* ============ ПОСЛЕДНИЙ ОТЧЁТ НА ГЛАВНОЙ (v0.18beta) ============ */
+function lastData() { try { return JSON.parse(localStorage.getItem('d2m-v1') || 'null'); } catch (e) { return null; } }
+function updateLastReportCard() {
+  const card = $('#lastCard'); if (!card) return;
+  const d = lastData();
+  const has = d && (d.following || d.followers || d.carFollowing || (d.cars && d.cars.length) || (d.deep && Object.keys(d.deep).length));
+  const reportOpen = !$('#result').classList.contains('hidden');
+  if (!has || reportOpen) { card.classList.add('hidden'); return; }
+  const nick = String(d.nick || ((String(d.profile || '').match(/users\/([^\/?#]+)/) || [])[1]) || '');
+  $('#lastInfo').textContent = '@' + (nick || 'профиль') + ' · ' + (d.savedAt ? new Date(d.savedAt).toLocaleString() : 'дата неизвестна');
+  card.classList.remove('hidden');
+}
+$('#lastOpen').onclick = () => {
+  const d = lastData();
+  if (d) applyData(d); else toast('Сохранённый отчёт не найден');
+};
+$('#lastClear').onclick = () => {
+  if (!confirm('Удалить сохранённый отчёт из памяти приложения? Отметки и трекер не тронутся.')) return;
+  localStorage.removeItem('d2m-v1');
+  state = { profile: '', following: '', followers: '', carFollowing: '', cars: [], deep: {}, deepMeta: {} };
+  $('#profile').value = ''; $('#tFollowing').value = ''; $('#tFollowers').value = ''; $('#tCarFollowing').value = '';
+  lastSavedAt = 0; lastSavedNick = '';
+  renderCars(); updateCounts(); updateLastReportCard();
+};
+$('#backHome').onclick = () => {
+  $('#result').classList.add('hidden');
+  $('#resultTools').classList.add('hidden');
+  $('#diffBox').classList.add('hidden');
+  const cc = $('#collectCard');
+  if (cc) { cc.setAttribute('open', ''); const sec = cc.closest('.card'); if (sec) sec.classList.remove('hidden'); }
+  const sp = $('#supportCard');
+  if (sp) sp.classList.remove('hidden');
+  updateLastReportCard();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 $('#pwaDump').onclick = async () => {
@@ -605,6 +659,9 @@ function compute() {
   const followers = parseLines($('#tFollowers').value);
   const carF = parseCarLines($('#tCarFollowing').value);
   if (!following.length && !carF.length) { toast('Сначала загрузи список подписок'); return; }
+  lastSavedAt = Date.now();
+  lastSavedNick = (String($('#profile').value || '').match(/users\/([^\/?#]+)/) || [])[1] || $('#profile').value.trim() || '';
+  save();
   const cars = [];
   state.cars.forEach(c => {
     const list = parseLines(c.data);
@@ -847,6 +904,7 @@ function renderReport(r) {
   const spCard = $('#supportCard');
   if (spCard) spCard.classList.add('hidden');
   if (wasHidden) box.scrollIntoView({ behavior: 'smooth' });
+  updateLastReportCard();
   if (!reportShownOnce) {
     reportShownOnce = true;
     const cc = $('#collectCard');
@@ -959,6 +1017,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 load();
+updateLastReportCard();
 (function () {
   const h = location.hash;
   if (h.indexOf('#d=') !== 0) return;

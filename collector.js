@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.17beta (SCRIPT_BUILD = 17)
+   Drive2 Mutuals — collector.js v0.18beta (SCRIPT_BUILD = 18)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.17beta';
-const SCRIPT_VERSION = '0.17beta';
-const SCRIPT_BUILD = 17;
+window.__d2CollectorVersion = '0.18beta';
+const SCRIPT_VERSION = '0.18beta';
+const SCRIPT_BUILD = 18;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -92,6 +92,20 @@ window.__d2StartCollector = async () => {
       const deepDesc = document.createElement('div');
       deepDesc.textContent = '+ визиты и БЖ. До 150 новых машин за раз, с кэшем 14 дней.';
       deepDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
+      /* Кнопка сброса кэша глубокого анализа (показывается только если есть записи) */
+      const deepCacheCount = (() => { try { return Object.keys(JSON.parse(localStorage.getItem('d2_deep_cache') || '{}')).length; } catch (e) { return 0; } })();
+      let clrBtn = null;
+      if (deepCacheCount > 0) {
+        clrBtn = document.createElement('button');
+        clrBtn.textContent = '🗑️ Сбросить кэш (' + deepCacheCount + ')';
+        clrBtn.style.cssText = 'margin-top:8px;font:12px system-ui;padding:6px 10px;display:block;width:100%;background:transparent;color:#8b93a3;border:1px solid #262b35;border-radius:8px;cursor:pointer';
+        clrBtn.onclick = () => {
+          if (!confirm('Очистить кэш глубокой проверки (' + deepCacheCount + ' записей)? Следующий глубокий анализ начнётся с нуля.')) return;
+          try { localStorage.removeItem('d2_deep_cache'); } catch (e) {}
+          clrBtn.textContent = '🗑️ Сбросить кэш (0)';
+          logDebug('deep_cache_reset', { removed: deepCacheCount });
+        };
+      }
       const cdEl = document.createElement('div');
       cdEl.textContent = 'Автозапуск обычного сбора через 20 сек...';
       cdEl.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:8px';
@@ -104,7 +118,7 @@ window.__d2StartCollector = async () => {
       const formerTxt = document.createElement('span');
       formerTxt.textContent = 'Учитывать бывшие машины';
       formerLbl.appendChild(formerTxt);
-      badgeBtns.appendChild(fastBtn); badgeBtns.appendChild(fastDesc); badgeBtns.appendChild(deepBtn); badgeBtns.appendChild(deepDesc); badgeBtns.appendChild(formerLbl); badgeBtns.appendChild(cdEl);
+      badgeBtns.appendChild(fastBtn); badgeBtns.appendChild(fastDesc); badgeBtns.appendChild(deepBtn); badgeBtns.appendChild(deepDesc); if (clrBtn) badgeBtns.appendChild(clrBtn); badgeBtns.appendChild(formerLbl); badgeBtns.appendChild(cdEl);
       let left = 20, timer = null, done = false;
       const pick = deep => {
         if (done) return;
@@ -112,6 +126,7 @@ window.__d2StartCollector = async () => {
         if (timer) clearInterval(timer);
         INCLUDE_FORMER = !!(formerBox && formerBox.checked);
         fastBtn.remove(); fastDesc.remove(); deepBtn.remove(); deepDesc.remove(); formerLbl.remove(); cdEl.remove();
+        if (clrBtn) clrBtn.remove();
         resolve(deep);
       };
       fastBtn.onclick = () => pick(false);
@@ -129,6 +144,21 @@ window.__d2StartCollector = async () => {
     } else {
       say('⚡ Обычный сбор запущен — прогресс показываю здесь. Прямую ссылку на отчёт дам в конце.');
     }
+    /* ===== Прогресс-бар (шаг 5%) ===== */
+    const pbWrap = document.createElement('div');
+    pbWrap.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:12px';
+    const pbTrack = document.createElement('div');
+    pbTrack.style.cssText = 'flex:1;height:8px;background:rgba(255,255,255,.09);border-radius:999px;overflow:hidden';
+    const pbFill = document.createElement('div');
+    pbFill.style.cssText = 'height:100%;width:0%;background:linear-gradient(90deg,#fbbf24,#f59e0b);border-radius:999px;transition:width .4s ease';
+    pbTrack.appendChild(pbFill);
+    const pbTxt = document.createElement('span');
+    pbTxt.style.cssText = 'font:11px monospace;color:#8b93a3;min-width:36px;text-align:right;flex-shrink:0';
+    pbTxt.textContent = '0%';
+    pbWrap.appendChild(pbTrack); pbWrap.appendChild(pbTxt);
+    badgeBtns.appendChild(pbWrap);
+    let lastPct = -1;
+    const setPct = raw => { const p = Math.max(0, Math.min(100, Math.round(raw / 5) * 5)); if (p === lastPct) return; lastPct = p; pbFill.style.width = p + '%'; pbTxt.textContent = p + '%'; };
     /* ===== Статус визита (Онлайн / Был/Была … назад) — единые утилиты (v0.16beta) ===== */
     const MON = { 'января': 0, 'февраля': 1, 'марта': 2, 'апреля': 3, 'мая': 4, 'июня': 5, 'июля': 6, 'августа': 7, 'сентября': 8, 'октября': 9, 'ноября': 10, 'декабря': 11 };
     /* Возвращает число месяцев с последнего визита по категориям: 0 — сегодня/вчера/дни/недели, 1 — больше месяца, ≥2 — 2 месяца и более, 12+ — годы */
@@ -319,9 +349,9 @@ window.__d2StartCollector = async () => {
     const carsDone = progress && progress.cars ? progress.cars : [];
     say('Профиль: ' + nick);
     const snapshot = () => saveProgress({ t: Date.now(), following: following, followers: followers, carFollow: carFollow, carLinks: carLinks, cars: carsDone });
-    if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); }
-    if (!followers) { await wait(600); followers = await getList('/users/' + nick + '/followers', 'Подписчики'); snapshot(); }
-    if (!carFollow) { await wait(600); carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars'); snapshot(); }
+    if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); setPct(DEEP_MODE ? 8 : 15); }
+    if (!followers) { await wait(600); followers = await getList('/users/' + nick + '/followers', 'Подписчики'); snapshot(); setPct(DEEP_MODE ? 17 : 30); }
+    if (!carFollow) { await wait(600); carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars'); snapshot(); setPct(DEEP_MODE ? 22 : 65); }
     snapshot();
     say('Ищу машины в профиле...');
     if (!carLinks) {
@@ -362,6 +392,7 @@ window.__d2StartCollector = async () => {
         if (list.length) carsDone.push({ url: c.url, name: c.name, nicks: list });
         else logDebug('car_empty', { url: c.url, name: c.name });
         snapshot();
+        setPct(DEEP_MODE ? (22 + 3 * carsDone.length / Math.max(1, carLinks.length)) : (65 + 30 * carsDone.length / Math.max(1, carLinks.length)));
       } catch (e) { logDebug('car_error', { url: c.url, message: e.message, stack: e.stack }); say('Пропуск ' + c.url + ': ' + e.message); }
     }
     result.cars = carsDone;
@@ -421,6 +452,7 @@ window.__d2StartCollector = async () => {
       order.forEach(it => { const u = keyOfUrl((carFollow[it.i].split(' | ').find(p => /^\/r\//i.test(p.trim())) || '').trim()); if (isFresh(deepCache[u])) preCached++; });
       say('Проверяю ' + order.length + ' подписок на машины (не-взаимные — первыми). В кэше: ' + preCached + ' · Новых к проверке: ' + (order.length - preCached) + ' (лимит ' + NEW_LIMIT + ').');
       logDebug('deep_start', { listCount: order.length, cached: preCached, cacheSize: Object.keys(deepCache).length });
+      const batchLimit = Math.max(1, Math.min(NEW_LIMIT, order.length - preCached));
       let checked = 0, cachedCount = 0;
       for (const it of order) {
         if (stopFlag) break;
@@ -494,6 +526,7 @@ window.__d2StartCollector = async () => {
         }
         checked++;
         say('В кэше: ' + cachedCount + ' · Новых: ' + newCount + ' / ' + NEW_LIMIT + ' (осталось: ' + Math.max(0, order.length - checked) + ')');
+        setPct(25 + 75 * Math.min(1, newCount / batchLimit));
       }
       stopBtn.remove();
       result.deepNewChecked = newCount;
@@ -514,6 +547,7 @@ window.__d2StartCollector = async () => {
     };
 
     const showOpenButtons = msg => {
+      setPct(100);
       say(msg);
       const enc = encodePayload(result);
       if (enc) {
