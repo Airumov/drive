@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.16beta (SCRIPT_BUILD = 16)
+   Drive2 Mutuals — collector.js v0.17beta (SCRIPT_BUILD = 17)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.16beta';
-const SCRIPT_VERSION = '0.16beta';
-const SCRIPT_BUILD = 16;
+window.__d2CollectorVersion = '0.17beta';
+const SCRIPT_VERSION = '0.17beta';
+const SCRIPT_BUILD = 17;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -200,7 +200,7 @@ window.__d2StartCollector = async () => {
           const former = /бывш/i.test(card.textContent || '') ? ' | former' : '';
           const ownWrap = oa.closest('.c-car-card-sa__owner') || oa.parentElement;
           const vi = visitInfo(ownWrap ? (ownWrap.textContent || '') : (card.textContent || ''));
-          if (!m.has(u.toLowerCase())) m.set(u.toLowerCase(), (oa.textContent || '').trim() + ' | ' + (oa.getAttribute('href') || '') + ' | ' + (tt ? tt.textContent.trim() : '') + ' | ' + u + former + (vi ? ' | ' + vi : ''));
+          if (!m.has(u.toLowerCase())) m.set(u.toLowerCase(), (oa.textContent || '').trim().replace(/\|/g, '/') + ' | ' + (oa.getAttribute('href') || '') + ' | ' + (tt ? tt.textContent.trim().replace(/\|/g, '/') : '') + ' | ' + u + former + (vi ? ' | ' + vi : ''));
         });
         return [...m.values()];
       }
@@ -210,9 +210,10 @@ window.__d2StartCollector = async () => {
         if (!h || m.has(h)) return;
         const wrap = a.closest('.subs-user') || a.parentElement;
         const vi = visitInfo(wrap ? (wrap.textContent || '') : '');
-        m.set(h, a.textContent.trim() + (vi ? ' | ' + vi : ''));
+        /* Каноничный порядок полей: имя | URL | визит. | в имени заменяем на / — иначе разделитель сломает строку */
+        m.set(h, (a.textContent || '').trim().replace(/\|/g, '/') + ' | ' + h + (vi ? ' | ' + vi : ''));
       });
-      return [...m.entries()].map(kv => kv[1] + ' | ' + kv[0]);
+      return [...m.values()];
     };
     async function listViaFrame(url, label, mode) {
       await loadFrame(url);
@@ -378,16 +379,17 @@ window.__d2StartCollector = async () => {
       result.remainingDeepCount = 0;
       result.deepNewChecked = 0;
       const mutualSet = new Set();
-      (followers || []).forEach(l => mutualSet.add(keyOfUrl(l.split(' | ')[1] || l)));
-      (carsDone || []).forEach(c => (c.nicks || []).forEach(l => mutualSet.add(keyOfUrl(l.split(' | ')[1] || l))));
+      const visOf = l => { const pp = String(l || '').split(' | '); let vk = '', raw = ''; for (let i = 1; i < pp.length; i++) { const fd = pp[i].trim(); if (!fd) continue; if (!vk && /^\/users\//i.test(fd)) vk = fd; else if (!raw && /^(?:Был|Была|Онлайн)\b/i.test(fd)) raw = fd; } return { vk: vk, raw: raw }; };
+      (followers || []).forEach(l => mutualSet.add(keyOfUrl(visOf(l).vk || l)));
+      (carsDone || []).forEach(c => (c.nicks || []).forEach(l => mutualSet.add(keyOfUrl(visOf(l).vk || l))));
       /* Статусы визитов, собранные прямо из списков (following/followers/carsfollowing),
-         чтобы не тратить запрос профиля в deep-режиме. Поле visitRaw в carFollowing — 6-е поле, в following/followers — 3-е. */
+         чтобы не тратить запрос профиля в deep-режиме. URL ищем в любом поле (в 0.16beta визит стоял вторым),
+         визит — первое визитное не-URL поле после имени. */
       const knownVisit = new Map();
-      (carFollow || []).forEach(l => { const pp = l.split(' | '); const vk = keyOfUrl(pp[1] || ''); if (vk && pp[5]) knownVisit.set(vk, pp[5].trim()); });
-      (following || []).concat(followers || []).forEach(l => { const pp = l.split(' | '); const vk = keyOfUrl(pp[1] || ''); if (vk && pp[2] && !knownVisit.has(vk)) knownVisit.set(vk, pp[2].trim()); });
+      (carFollow || []).forEach(l => { const v = visOf(l); if (v.vk && v.raw && !knownVisit.has(keyOfUrl(v.vk))) knownVisit.set(keyOfUrl(v.vk), v.raw); });
+      (following || []).concat(followers || []).forEach(l => { const v = visOf(l); if (v.vk && v.raw && !knownVisit.has(keyOfUrl(v.vk))) knownVisit.set(keyOfUrl(v.vk), v.raw); });
       const order = carFollow.map((line, i) => {
-        const parts = line.split(' | ');
-        return { i, mutual: mutualSet.has(keyOfUrl(parts[1] || '')) };
+        return { i, mutual: mutualSet.has(keyOfUrl(visOf(line).vk || '')) };
       }).sort((a, b) => (a.mutual ? 1 : 0) - (b.mutual ? 1 : 0));
       const deepFetch = async url => {
         for (let attempt = 0; attempt <= 2; attempt++) {
@@ -416,7 +418,7 @@ window.__d2StartCollector = async () => {
       phaseTag = '[Этап 2/2: Глубокий анализ]';
       const isFresh = cd => cd && Date.now() - (cd.checkedAt || 0) <= DEEP_TTL;
       let preCached = 0;
-      order.forEach(it => { const u = keyOfUrl(carFollow[it.i].split(' | ')[3] || ''); if (isFresh(deepCache[u])) preCached++; });
+      order.forEach(it => { const u = keyOfUrl((carFollow[it.i].split(' | ').find(p => /^\/r\//i.test(p.trim())) || '').trim()); if (isFresh(deepCache[u])) preCached++; });
       say('Проверяю ' + order.length + ' подписок на машины (не-взаимные — первыми). В кэше: ' + preCached + ' · Новых к проверке: ' + (order.length - preCached) + ' (лимит ' + NEW_LIMIT + ').');
       logDebug('deep_start', { listCount: order.length, cached: preCached, cacheSize: Object.keys(deepCache).length });
       let checked = 0, cachedCount = 0;
@@ -424,10 +426,10 @@ window.__d2StartCollector = async () => {
         if (stopFlag) break;
         if (newCount >= NEW_LIMIT) { limitReached = true; break; }
         const parts = carFollow[it.i].split(' | ');
-        const carUrl = keyOfUrl(parts[3] || '');
-        const ownKey = keyOfUrl(parts[1] || '');
+        const carUrl = keyOfUrl((parts.find(p => /^\/r\//i.test(p.trim())) || '').trim());
+        const ownKey = keyOfUrl(visOf(carFollow[it.i]).vk);
         if (!carUrl || !ownKey) continue;
-        const fromCard = (parts[4] || '').indexOf('former') >= 0;
+        const fromCard = parts.some(p => p.trim() === 'former');
         if (!result.deep[ownKey]) result.deep[ownKey] = { checkedAt: 0, visitMonthsAgo: null, cars: {} };
         const rec = result.deep[ownKey];
         if (rec.cars[carUrl] === undefined) {

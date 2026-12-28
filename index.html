@@ -127,7 +127,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1>Drive2 Mutuals <span class="vbadge">v0.16beta · Local &amp; Private</span></h1>
+<h1>Drive2 Mutuals <span class="vbadge">v0.17beta · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <section class="card">
@@ -176,7 +176,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.16beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.17beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#">🔖 Drive2: собрать списки</a>
@@ -233,8 +233,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.16beta';
-const SCRIPT_BUILD = 16;
+const APP_VERSION = '0.17beta';
+const SCRIPT_BUILD = 17;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
@@ -318,8 +318,22 @@ function parseCarLines(text) {
     l = l.trim();
     if (!l || l[0] === '#') return;
     const p = l.split(' | ').map(s => s.trim());
-    if (p.length >= 4) out.push({ n: p[0], h: p[1], c: p[2], u: p[3], f: (p[4] || '').indexOf('former') >= 0 ? 1 : 0, v: (p[5] || '').trim() });
-    else out.push({ n: p[0] || '', h: '/users/' + (p[0] || '').toLowerCase() + '/', c: p[1] || '', u: p[2] || '', f: 0 });
+    if (p.length >= 2) {
+      const n = p[0];
+      let h = '', u = '', visitPart = '', f = false;
+      const cParts = [];
+      for (let i = 1; i < p.length; i++) {
+        const fd = p[i];
+        if (!fd) continue;
+        if (fd === 'former') { f = true; continue; }
+        if (!h && (/^\/users\//i.test(fd) || (/^https?:\/\//i.test(fd) && /\/users\//.test(fd)))) { h = fd; continue; }
+        if (!u && (/^\/r\//i.test(fd) || (/^https?:\/\//i.test(fd) && /\/r\//.test(fd)))) { u = fd; continue; }
+        if (!visitPart && (/^(?:Был|Была|Онлайн)\b/i.test(fd) || /назад$/.test(fd))) { visitPart = fd; continue; }
+        cParts.push(fd);
+      }
+      if (!h) h = '/users/' + n.toLowerCase() + '/';
+      out.push({ n: n, h: h, c: cParts.join(' | '), u: u, f: f ? 1 : 0, v: visitPart });
+    } else out.push({ n: p[0] || '', h: '/users/' + (p[0] || '').toLowerCase() + '/', c: p[1] || '', u: p[2] || '', f: 0 });
   });
   return out;
 }
@@ -330,8 +344,17 @@ function parseLines(text) {
     l = l.trim();
     if (!l || l[0] === '#') return;
     const p = l.split(' | ').map(s => s.trim());
-    if (p.length >= 2) out.push({ n: p[0], h: p[1] || '', v: p[2] || '' });
-    else out.push({ n: l, h: '' });
+    if (p.length >= 2) {
+      /* Терпимый разбор: URL может стоять 2-м (0.16beta клал визит вторым) или 3-м полем; визит — не-URL поле */
+      let h = '', v = '';
+      for (let i = 1; i < p.length; i++) {
+        const fd = p[i];
+        if (!fd) continue;
+        if (!h && (/^\/users\//i.test(fd) || (/^https?:\/\//i.test(fd) && /\/users\//.test(fd)))) h = fd;
+        else if (!v && (/^(?:Был|Была|Онлайн)\b/i.test(fd) || /назад$/.test(fd))) v = fd;
+      }
+      out.push({ n: p[0], h: h, v: v });
+    } else out.push({ n: l, h: '' });
   });
   return out;
 }
@@ -864,7 +887,9 @@ function ingestNew(data) {
   return norm;
 }
 function buildDiff(prev, next) {
-  const kk = e => (e.h || '').toLowerCase() || ('/users/' + (e.n || '').toLowerCase() + '/');
+  /* Сравнение строго по чистому нормализованному нику: URL и статус визита из полей строки не участвуют —
+     переход 0.15→0.16/0.17beta (визит в середине строки) не даёт ложных отписок/подписчиков */
+  const kk = e => '/users/' + String(e.n || '').trim().toLowerCase() + '/';
   const collect = arr => {
     const m = new Map();
     (arr || []).forEach(e => { const k2 = kk(e); if (!m.has(k2)) m.set(k2, { n: e.n, h: k2 }); });
