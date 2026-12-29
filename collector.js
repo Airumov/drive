@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.33beta (SCRIPT_BUILD = 33)
+   Drive2 Mutuals — collector.js v0.34beta (SCRIPT_BUILD = 34)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.33beta';
-const SCRIPT_VERSION = '0.33beta';
-const SCRIPT_BUILD = 33;
+window.__d2CollectorVersion = '0.34beta';
+const SCRIPT_VERSION = '0.34beta';
+const SCRIPT_BUILD = 34;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -461,6 +461,14 @@ window.__d2StartCollector = async () => {
       try { deepCache = deepCacheRef !== null ? deepCacheRef : JSON.parse(localStorage.getItem(DEEP_KEY) || '{}'); } catch (e) { deepCache = {}; }
       deepCacheRef = deepCache;
       const saveDeep = () => { try { localStorage.setItem(DEEP_KEY, JSON.stringify(deepCache)); } catch (e) { console.warn('[D2 Deep] сохранение кэша не удалось:', e); } };
+      /* v0.34beta: старые записи кэша с isFormer=true перепроверяются — раньше флаг ставился по упоминанию
+         «бывшая машина» в теле страницы машины (блок «Бывшие машины» в гараже владельца) и часто был ложным */
+      let purgedFormer = 0;
+      Object.keys(deepCache).forEach(k => {
+        if (k.indexOf('u:') === 0) return;
+        if (deepCache[k] && deepCache[k].isFormer) { delete deepCache[k]; purgedFormer++; }
+      });
+      if (purgedFormer) { saveDeep(); logDebug('deep_former_purge', { purged: purgedFormer }); }
       const keyOfUrl = u => String(u || '').toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
       const NEW_LIMIT = 150;
       let newCount = 0, limitReached = false, cacheHits = 0;
@@ -532,7 +540,14 @@ window.__d2StartCollector = async () => {
               const html = await deepFetch('https://www.drive2.ru' + carUrl);
               const doc = new DOMParser().parseFromString(html, 'text/html');
               const txt = doc.body ? doc.body.textContent : '';
-              const former = /(бывшая\s*машина|машина\s*продана)/i.test(txt);
+              /* v0.34beta: isFormer строго по заголовку описания на самой странице машины:
+                 «Про мою бывшую» — продана; «Про мою машину» — актуальная. Слова «бывш» в теле
+                 страницы (блок «Бывшие машины» в гараже владельца и пр.) больше не дают ложных срабатываний */
+              const heads = [...doc.querySelectorAll('h1,h2,h3')].map(h => (h.textContent || '').trim()).join('\n');
+              const hasFormerHead = /про\s+мою\s+бывшую/i.test(heads);
+              const hasActualHead = /про\s+мою\s+машину/i.test(heads);
+              if (!hasFormerHead && !hasActualHead) logDebug('deep_head_missing', { url: carUrl, heads: heads.slice(0, 300) });
+              const former = hasFormerHead ? true : (hasActualHead ? false : /(бывшая\s*машина|машина\s*продана)/i.test(txt));
               const bj = txt.match(/Бортжурнал\s*(\d+)/);
               const bjSeen = txt.indexOf('Бортжурнал') >= 0;
               const postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || (bjSeen ? 0 : null));
