@@ -1,5 +1,5 @@
-const CACHE = 'd2m-v0.25beta';
-const ASSETS = ['./', './index.html', './collector.js', './lz-string.js', './manifest.json', './icon.svg'];
+const CACHE = 'd2m-v0.27beta';
+const ASSETS = ['./', './index.html', './collector.js', './lz-string.js', './manifest.json', './icon.svg', './logo.jpeg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

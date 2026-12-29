@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.25beta (SCRIPT_BUILD = 25)
+   Drive2 Mutuals — collector.js v0.27beta (SCRIPT_BUILD = 27)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.25beta';
-const SCRIPT_VERSION = '0.25beta';
-const SCRIPT_BUILD = 25;
+window.__d2CollectorVersion = '0.27beta';
+const SCRIPT_VERSION = '0.27beta';
+const SCRIPT_BUILD = 27;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -215,6 +215,13 @@ window.__d2StartCollector = async () => {
        Учитывает оба рода: Был[аи]? (была, был). Возвращает '' если надёжного статуса нет. */
     /* «Был водителем» / «был владельцем» — записи из истории авто в профиле, а не статус визита: игнорируем */
     const ROLE_RE = /был[аи]?\s+(?:водителем|владельцем)/i;
+    /* Строгая валидация статуса визита (0.26beta, по дампу): в «О себе» часто встречается «были»
+       (напр. «были на концерте группы...», «были в плюсе»), поэтому фраза после «Был/Была/Были»
+       принимается только если она заканчивается на «назад», содержит дату (число + месяц)
+       или равна «Онлайн/сегодня/вчера». Всё остальное — не статус визита */
+    const visitBodyOk = s => /^(?:онлайн|сегодня|вчера)\.?$/i.test(String(s || '').trim())
+      || /\bназад\b/i.test(s)
+      || /\d{1,2}\s+(?:январ|феврал|март|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр)/i.test(s);
     const visitInfo = txt => {
       const t = String(txt || '');
       if (/\bонлайн\b/i.test(t)) return 'Онлайн';
@@ -224,9 +231,11 @@ window.__d2StartCollector = async () => {
       if (!m || ROLE_RE.test(m[0])) return '';
       /* «Был(и) в плюсе» — статистика плюсов в профиле Drive2, а не статус визита: игнорируем */
       if (/был[аи]?\s+в плюсе/i.test(m[0])) return '';
-      const rest = mFull ? mFull[1] : String(m[0]).replace(/^Был[аи]?\s+/i, '');
-      if (relToMonths(rest) == null) return '';
-      return m[0].replace(/\s+/g, ' ').trim();
+      const rawStr = m[0].replace(/\s+/g, ' ').trim();
+      const body = rawStr.replace(/^Был[аи]?(?:\s+на сайте)?\s+/i, '').trim();
+      if (!visitBodyOk(body)) return '';
+      if (relToMonths(mFull ? mFull[1] : body) == null) return '';
+      return rawStr;
     };
     const parseHtmlDoc = (html, mode) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -541,7 +550,7 @@ window.__d2StartCollector = async () => {
               const vmFull = txt2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
               const vmShortRaw = vmFull ? null : txt2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
               /* «был водителем/владельцем» — история авто, «был(и) в плюсе» — статистика плюсов: не статус визита */
-              const vmShort = vmShortRaw && !ROLE_RE.test(vmShortRaw[0]) && !/был[аи]?\s+в плюсе/i.test(vmShortRaw[0]) ? vmShortRaw : null;
+              const vmShort = vmShortRaw && !ROLE_RE.test(vmShortRaw[0]) && !/был[аи]?\s+в плюсе/i.test(vmShortRaw[0]) && visitBodyOk(vmShortRaw[1]) ? vmShortRaw : null;
               const vmRaw = isOn ? 'Онлайн' : (vmFull ? vmFull[0].replace(/\s+/g, ' ').trim() : (vmShort ? vmShort[0].replace(/\s+/g, ' ').trim() : ''));
               const od2 = { checkedAt: Date.now(), visitMonthsAgo: isOn ? 0 : (vmFull ? relToMonths(vmFull[1]) : (vmShort ? relToMonths(vmShort[1]) : null)), visitRaw: vmRaw || null };
               if (!vmRaw) logDebug('deep_visit_null', { url: ownKey, fragment: (txt2 || '').slice(0, 1500) });
