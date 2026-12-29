@@ -19,9 +19,9 @@ body{margin:0;color:var(--text);font:16px/1.55 'Inter',system-ui,-apple-system,'
 h1{font-size:clamp(26px,5vw,34px);font-weight:800;letter-spacing:-.02em;margin:14px 0 6px;color:#0f172a;background:none}
 @supports not ((-webkit-background-clip:text) or (background-clip:text)){h1{color:#0f172a;background:none}}
 .vbadge{display:inline-block;vertical-align:middle;margin-left:10px;font:500 11px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.04em;color:#b45309;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:999px;padding:4px 10px;white-space:nowrap}
-.logo-crop{display:inline-block;width:111px;height:58px;overflow:hidden;vertical-align:middle;-webkit-mask-image:radial-gradient(ellipse 92% 85% at 50% 50%,#000 72%,transparent 100%);mask-image:radial-gradient(ellipse 92% 85% at 50% 50%,#000 72%,transparent 100%)}
-.logo-crop img{display:block;width:111px;height:111px;object-fit:cover;object-position:50% 49%}
-@media (max-width:640px){.logo-crop{width:93px;height:48px}.logo-crop img{width:93px;height:93px}}
+.logo-crop{display:inline-flex;align-items:center;justify-content:center;width:148px;height:76px;border-radius:16px;overflow:hidden;vertical-align:middle}
+.logo-crop img{display:block;width:118%;height:auto;max-width:none;object-fit:cover;object-position:50% 47%;transform:translateY(-2px);mix-blend-mode:multiply;-webkit-mask-image:radial-gradient(ellipse 88% 82% at 50% 50%,#000 68%,transparent 100%);mask-image:radial-gradient(ellipse 88% 82% at 50% 50%,#000 68%,transparent 100%)}
+@media (max-width:640px){.logo-crop{width:124px;height:64px}.logo-crop img{width:118%;max-width:none}}
 h3{margin:18px 0 6px;font-size:15px}
 .sub{color:var(--muted);margin:0 0 22px;font-size:14.5px}
 .card{background:var(--panel);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.9);border-radius:var(--r-lg);padding:18px 20px;margin-bottom:16px;box-shadow:var(--card-shadow);animation:fadeSlideUp .55s var(--ease) both}
@@ -155,7 +155,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1><span class="logo-crop"><img src="./logo.jpeg" alt="Drive2 Mutuals"></span><span class="vbadge">v0.27beta · Local &amp; Private</span></h1>
+<h1><span class="logo-crop"><img src="./logo.jpeg" alt="Drive2 Mutuals"></span><span class="vbadge">v0.28beta · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <div class="card hidden" id="lastCard" style="padding:14px 16px">
@@ -213,7 +213,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.27beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.28beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Drive2: собрать списки</a>
@@ -281,8 +281,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.27beta';
-const SCRIPT_BUILD = 27;
+const APP_VERSION = '0.28beta';
+const SCRIPT_BUILD = 28;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
