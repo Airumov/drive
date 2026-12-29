@@ -574,6 +574,8 @@ function applyData(d) {
 async function handleFile(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch (e) { toast('Это не JSON-файл'); return; }
+  /* Debug-дампы (app=drive2-mutuals-debug): разворачиваем вложенный payload отчёта */
+  data = (data && data.app === 'drive2-mutuals-debug' && data.payload) ? data.payload : data;
   if (!data.following && !data.carFollowing && !data.cars) { toast('В файле нет списков подписок'); return; }
   try {
     applyData(ingestNew(data));
@@ -1091,7 +1093,9 @@ function runClipboardFlow() {
   const openAcc = sel => { const el = $(sel); if (el) { el.classList.add('open'); if (el.dataset && openSecs) openSecs[el.dataset.acc] = true; } };
   const build = txt => {
     try {
-      const obj = JSON.parse(txt);
+      let obj = JSON.parse(txt);
+      /* Debug-дампы (app=drive2-mutuals-debug): разворачиваем вложенный payload отчёта */
+      if (obj && obj.app === 'drive2-mutuals-debug' && obj.payload) obj = obj.payload;
       if (obj && typeof obj === 'object' && (obj.following || obj.carFollowing || obj.cars)) {
         applyData(ingestNew(obj));
         toast('Данные получены из буфера — отчёт построен');
