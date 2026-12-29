@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.36beta (SCRIPT_BUILD = 36)
+   Drive2 Mutuals — collector.js v0.37beta (SCRIPT_BUILD = 37)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.36beta';
-const SCRIPT_VERSION = '0.36beta';
-const SCRIPT_BUILD = 36;
+window.__d2CollectorVersion = '0.37beta';
+const SCRIPT_VERSION = '0.37beta';
+const SCRIPT_BUILD = 37;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -487,22 +487,33 @@ window.__d2StartCollector = async () => {
       const order = carFollow.map((line, i) => {
         return { i, mutual: mutualSet.has(keyOfUrl(visOf(line).vk || '')) };
       }).sort((a, b) => (a.mutual ? 1 : 0) - (b.mutual ? 1 : 0));
+      /* v0.37beta: разграничение кодов ответа, чтобы исключить бесконечные повторы:
+         404/410 — страница удалена на Drive2: постоянный ответ, повторы запрещены (исключение с флагом deleted);
+         429 — пауза 15–30 сек и максимум 2 повтора, потом пропуск;
+         5xx и сетевые ошибки — максимум 2 повторные попытки с паузой 3–5 сек, потом пропуск */
       const deepFetch = async url => {
+        let netErr = null;
         for (let attempt = 0; attempt <= 2; attempt++) {
           if (stopFlag) throw new Error('stopped');
-          await wait(1400 + Math.floor(Math.random() * 800));
+          await wait(attempt === 0 ? 1400 + Math.floor(Math.random() * 800) : 3000 + Math.floor(Math.random() * 2000));
           try {
             const r = await fetch(url, { credentials: 'same-origin' });
-            if (r.status === 429) { logDebug('deep_http', { url: url, status: 429 }); say('⏳ Сервер просит паузу — подожду 30 секунд...'); await wait(30000); continue; }
-            if (!r.ok) { logDebug('deep_http', { url: url, status: r.status }); throw new Error('HTTP ' + r.status); }
+            if (r.status === 404 || r.status === 410) {
+              logDebug('deep_http_404', { url: url, status: r.status });
+              const e = new Error('DELETED ' + r.status); e.deleted = true; e.status = r.status; throw e;
+            }
+            if (r.status === 429) { logDebug('deep_http', { url: url, status: 429 }); say('⏳ Сервер просит паузу — подожду 15–30 секунд...'); await wait(15000 + Math.floor(Math.random() * 15000)); continue; }
+            if (!r.ok) { logDebug('deep_http', { url: url, status: r.status }); const e = new Error('HTTP ' + r.status); e.http = true; e.status = r.status; throw e; }
             return await r.text();
           } catch (e) {
             if (stopFlag) throw new Error('stopped');
-            if (attempt >= 2) throw e;
-            say('⚠ Ошибка сети — пауза 30 секунд, потом повторю...');
-            await wait(30000);
+            if (e && e.deleted) throw e;
+            netErr = e;
+            if (attempt >= 2) break;
+            say('⚠ Ошибка сети — пауза пару секунд, потом повторю (' + (attempt + 1) + '/2)...');
           }
         }
+        if (netErr) throw netErr;
         throw new Error('не удалось загрузить');
       };
       let stopFlag = false;
@@ -581,7 +592,18 @@ window.__d2StartCollector = async () => {
               newCount++;
             } catch (e) {
               if (stopFlag) break;
-              cd = null;
+              if (e && e.deleted) {
+                /* v0.37beta: машина удалена (404/410) — фиксируем в кэше как проверенную и больше никогда не качаем */
+                cd = { checkedAt: Date.now(), isFormer: true, postsCount: 0, deleted: true };
+                deepCache[carUrl] = cd;
+                saveDeep();
+                newCount++;
+                result.deletedCount = (result.deletedCount || 0) + 1;
+                say('🚫 Машина удалена (' + e.status + ') — помечена в отчёте, пропуск.');
+              } else {
+                logDebug('deep_skip', { url: carUrl, error: String(e && e.message || e) });
+                cd = null;
+              }
             }
           }
           rec.cars[carUrl] = cd ? { isFormer: !!cd.isFormer || fromCard, postsCount: cd.postsCount } : { isFormer: fromCard, postsCount: null };
@@ -624,6 +646,7 @@ window.__d2StartCollector = async () => {
               saveDeep();
             } catch (e) {
               if (stopFlag) break;
+              if (e && e.deleted) logDebug('deep_profile_deleted', { url: ownKey, status: e.status });
               od = null;
             }
           }
