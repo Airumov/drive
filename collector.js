@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.27beta (SCRIPT_BUILD = 27)
+   Drive2 Mutuals — collector.js v0.31beta (SCRIPT_BUILD = 31)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.27beta';
-const SCRIPT_VERSION = '0.27beta';
-const SCRIPT_BUILD = 27;
+window.__d2CollectorVersion = '0.31beta';
+const SCRIPT_VERSION = '0.31beta';
+const SCRIPT_BUILD = 31;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -595,14 +595,67 @@ window.__d2StartCollector = async () => {
       try { out = window.LZString.compressToEncodedURIComponent(json); } catch (e) { out = ''; }
       return out ? 'z' + out : 'b' + btoa(unescape(encodeURIComponent(json)));
     };
+    /* Копирование payload в буфер для больших аккаунтов: navigator.clipboard с фолбэком textarea+execCommand */
+    const copyBigPayload = (txt, bo) => {
+      const ok = () => {
+        if (bo) bo.textContent = '✅ Скопировано — вставь (Ctrl+V) на вкладке отчёта';
+        say('✅ Данные скопированы в буфер обмена — вставь их на вкладке отчёта (Ctrl+V).');
+      };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(ok, () => fallbackCopy(txt, ok)); return; }
+      } catch (e) {}
+      fallbackCopy(txt, ok);
+    };
+    const fallbackCopy = (txt, ok) => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.focus(); ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        ok();
+      } catch (e) { say('Не удалось скопировать в буфер — используй «💾 Скачать JSON» и загрузи файл на вкладке отчёта.'); }
+    };
 
     const showOpenButtons = msg => {
       setPct(100);
       if (etlEl) etlEl.remove();
       say(msg);
       const enc = encodePayload(result);
+      const payloadJson = JSON.stringify(result);
       if (enc) {
         const reportUrl = APP_URL + '#d=' + enc;
+        /* Большие аккаунты: URL-хэш небезопасен (браузеры обрезают ссылки ~60 000 символов) —
+           данные передаются через буфер обмена: PWA открывается с #clipboard и читает его */
+        if (reportUrl.length > 60000) {
+          const hint = document.createElement('div');
+          hint.textContent = 'Список очень большой (>20 000 записей) — данные скопированы в буфер, вставь их на открывшейся странице (Ctrl+V) или загрузи JSON-файл.';
+          hint.style.cssText = 'font:12px system-ui;color:#f5a623;margin-top:8px';
+          badgeBtns.appendChild(hint);
+          const bo = document.createElement('a');
+          bo.href = APP_URL + '#clipboard';
+          bo.target = '_blank'; bo.rel = 'noopener';
+          bo.textContent = '📊 Открыть готовый отчёт';
+          bo.style.cssText = 'margin-top:10px;font:15px system-ui;padding:12px 20px;display:block;width:100%;text-align:center;background:#f59e0b;color:#241a04;border:0;border-radius:10px;font-weight:700;cursor:pointer;text-decoration:none';
+          bo.addEventListener('click', () => copyBigPayload(payloadJson, bo));
+          badgeBtns.appendChild(bo);
+          const bs = document.createElement('button');
+          bs.textContent = '💾 Скачать JSON для отчёта';
+          bs.style.cssText = 'margin-top:8px;font:13px system-ui;padding:9px 14px;display:block;width:100%;text-align:center;background:#fff7e0;color:#92400e;border:1px dashed rgba(245,158,11,.55);border-radius:10px;font-weight:700;cursor:pointer';
+          bs.onclick = () => {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([payloadJson], { type: 'application/json' }));
+            a.download = 'drive2-' + nick + '.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          };
+          badgeBtns.appendChild(bs);
+          addDumpBtn();
+          return;
+        }
         let opened = false;
         try { opened = !!window.open(reportUrl, '_blank'); } catch (e) { opened = false; }
         const hint = document.createElement('div');
