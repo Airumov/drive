@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.34beta (SCRIPT_BUILD = 34)
+   Drive2 Mutuals — collector.js v0.36beta (SCRIPT_BUILD = 36)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.34beta';
-const SCRIPT_VERSION = '0.34beta';
-const SCRIPT_BUILD = 34;
+window.__d2CollectorVersion = '0.36beta';
+const SCRIPT_VERSION = '0.36beta';
+const SCRIPT_BUILD = 36;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -531,6 +531,7 @@ window.__d2StartCollector = async () => {
         const fromCard = parts.some(p => p.trim() === 'former');
         if (!result.deep[ownKey]) result.deep[ownKey] = { checkedAt: 0, visitMonthsAgo: null, cars: {} };
         const rec = result.deep[ownKey];
+        let carVisit = null;
         if (rec.cars[carUrl] === undefined) {
           let cd = deepCache[carUrl];
           const fresh = isFresh(cd);
@@ -548,11 +549,32 @@ window.__d2StartCollector = async () => {
               const hasActualHead = /про\s+мою\s+машину/i.test(heads);
               if (!hasFormerHead && !hasActualHead) logDebug('deep_head_missing', { url: carUrl, heads: heads.slice(0, 300) });
               const former = hasFormerHead ? true : (hasActualHead ? false : /(бывшая\s*машина|машина\s*продана)/i.test(txt));
-              const bj = txt.match(/Бортжурнал\s*(\d+)/);
-              const bjSeen = txt.indexOf('Бортжурнал') >= 0;
-              const postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || (bjSeen ? 0 : null));
-              if (!former && postsCount == null) logDebug('deep_empty_parse', { url: carUrl, fragment: (txt || '').slice(0, 1500) });
-              console.log('[D2 Deep]', carUrl, { isFormer: former, postsCount: postsCount });
+              /* v0.36beta: postsCount — из 3-го кружка счётчиков под фото («N запись/записи/записей», рядом с «драйв» и «читают») */
+              let postsCount = null;
+              for (const el of doc.querySelectorAll('div,span,a,b,p,small')) {
+                const m = (el.textContent || '').trim().match(/^(\d+)\s*запис(?:ь|и|ей)$/i);
+                if (m) { postsCount = parseInt(m[1], 10); break; }
+              }
+              if (postsCount == null) {
+                /* фолбэк: прежний способ по тексту страницы */
+                const bj = txt.match(/Бортжурнал\s*(\d+)/);
+                const bjSeen = txt.indexOf('Бортжурнал') >= 0;
+                postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || (bjSeen ? 0 : null));
+              }
+              /* v0.36beta: визит владельца — из блока автора машины (ссылка /users/ собственника + статус «Был…/Онлайн» рядом);
+                 отдельный запрос на /users/ потом не нужен. Контейнер ограничен по длине — не цепляем случайный текст БЖ */
+              carVisit = null;
+              const ownLinks = [...doc.querySelectorAll('a[href*="/users/"]')].filter(a => keyOfUrl(a.getAttribute('href') || '') === ownKey);
+              for (const a of ownLinks) {
+                let p = a;
+                for (let lvl = 0; lvl < 4 && p && !carVisit; lvl++) {
+                  p = p.parentElement;
+                  if (p && p.textContent.length <= 1200) carVisit = visitInfo(p.textContent) || null;
+                  else if (p) break;
+                }
+              }
+              if (!hasFormerHead && !hasActualHead && postsCount == null) logDebug('deep_empty_parse', { url: carUrl, fragment: (txt || '').slice(0, 1500) });
+              console.log('[D2 Deep]', carUrl, { isFormer: former, postsCount: postsCount, visitFromCar: carVisit });
               cd = { checkedAt: Date.now(), isFormer: former, postsCount: postsCount };
               deepCache[carUrl] = cd;
               saveDeep();
@@ -576,6 +598,13 @@ window.__d2StartCollector = async () => {
             saveDeep();
             cacheHits++;
             logDebug('deep_visit_from_list', { url: ownKey, raw: od.visitRaw });
+          } else if (carVisit) {
+            /* v0.36beta: визит считан из блока автора на странице машины — отдельный запрос на /users/ не нужен */
+            od = { checkedAt: Date.now(), visitMonthsAgo: relToMonths(carVisit), visitRaw: carVisit };
+            deepCache['u:' + ownKey] = od;
+            saveDeep();
+            cacheHits++;
+            logDebug('deep_visit_from_car', { url: ownKey, raw: od.visitRaw });
           } else {
             try {
               const html2 = await deepFetch('https://www.drive2.ru' + ownKey);
