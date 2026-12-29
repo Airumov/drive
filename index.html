@@ -156,7 +156,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1 class="logo-row"><img src="./logo.jpeg" alt="Drive2 Mutuals" class="site-logo"><span class="vbadge">v0.32beta · Local &amp; Private</span></h1>
+<h1 class="logo-row"><img src="./logo.jpeg" alt="Drive2 Mutuals" class="site-logo"><span class="vbadge">v0.33beta · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <div class="card hidden" id="lastCard" style="padding:14px 16px">
@@ -214,7 +214,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.32beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.33beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Drive2: собрать списки</a>
@@ -282,8 +282,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.32beta';
-const SCRIPT_BUILD = 32;
+const APP_VERSION = '0.33beta';
+const SCRIPT_BUILD = 33;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
@@ -412,7 +412,7 @@ const keyOf = x => x.h ? x.h.toLowerCase() : ('/users/' + x.n.toLowerCase() + '/
 const linkOf = x => x.h || ('/users/' + x.n.toLowerCase() + '/');
 
 function save() {
-  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, carFollowing: $('#tCarFollowing').value, cars: state.cars, deep: state.deep || {}, deepMeta: state.deepMeta || {}, savedAt: lastSavedAt || 0, nick: lastSavedNick || '', scriptVersion: APP_VERSION })); } catch (e) {}
+  try { localStorage.setItem('d2m-v1', JSON.stringify({ profile: $('#profile').value, following: $('#tFollowing').value, followers: $('#tFollowers').value, carFollowing: $('#tCarFollowing').value, cars: state.cars, deep: state.deep || {}, deepMeta: state.deepMeta || {}, includeBlog: state.includeBlog !== false, savedAt: lastSavedAt || 0, nick: lastSavedNick || '', scriptVersion: APP_VERSION })); } catch (e) {}
 }
 function load() {
   try {
@@ -425,6 +425,7 @@ function load() {
     state.cars = d.cars || [];
     state.deep = d.deep || {};
     state.deepMeta = d.deepMeta || {};
+    state.includeBlog = d.includeBlog !== false;
     lastSavedAt = d.savedAt || 0;
     lastSavedNick = d.nick || '';
     renderCars();
@@ -553,7 +554,8 @@ function normalizeImport(data) {
     followers: conv(data.followers).join('\n'),
     carFollowing: convC(data.carFollowing).join('\n'),
     cars: (data.cars || []).map(c => ({ name: c.name || '', url: c.url || '', data: conv(c.nicks || (typeof c.data === 'string' ? c.data.split(/\r?\n/) : c.data) || []).join('\n') })),
-    scriptVersion: String(data.scriptVersion || '')
+    scriptVersion: String(data.scriptVersion || ''),
+    includeBlog: data.includeBlog !== false
   };
 }
 function applyData(d) {
@@ -566,6 +568,7 @@ function applyData(d) {
   state.cars = d.cars || [];
   if (d.deep && Object.keys(d.deep).length) state.deep = Object.assign({}, state.deep || {}, d.deep);
   state.deepMeta = { remainingDeepCount: d.remainingDeepCount || 0, deepNewChecked: d.deepNewChecked || 0, deepMode: !!d.deepMode, deepCacheHits: d.deepCacheHits || 0 };
+  state.includeBlog = d.includeBlog !== false;
   try { const wv = $('#warnVersion'); if (wv) wv.classList.toggle('hidden', String(d.scriptVersion || '') === APP_VERSION); } catch (e) {}
   lastSavedAt = Date.now();
   lastSavedNick = (String(d.profile || '').match(/users\/([^\/?#]+)/) || [])[1] || '';
@@ -750,7 +753,7 @@ function compute() {
   revCarInfo.forEach(x => { x.d = deep[normKey(x.h || x.k)] || null; });
   revProf.forEach(x => { x.d = deep[normKey(x.h || keyOf(x))] || null; });
   const deepChecked = Object.keys(deep).reduce((s, ok) => s + Object.keys(deep[ok].cars || {}).length, 0);
-  renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf, deepChecked, deepMode: !!(state.deepMeta || {}).deepMode, deepCacheHits: (state.deepMeta || {}).deepCacheHits || 0, remainingDeepCount: (state.deepMeta || {}).remainingDeepCount || 0, deepNewChecked: (state.deepMeta || {}).deepNewChecked || 0 });
+  renderReport({ following, followers, carF, carsN: cars.length, total: allKeys.size, s1, s2, s3, s4a, s4b, s5, revCar: revCarInfo, revProf, deepChecked, includeBlog: state.includeBlog !== false, deepMode: !!(state.deepMeta || {}).deepMode, deepCacheHits: (state.deepMeta || {}).deepCacheHits || 0, remainingDeepCount: (state.deepMeta || {}).remainingDeepCount || 0, deepNewChecked: (state.deepMeta || {}).deepNewChecked || 0 });
   trackGoal('report_loaded');
 }
 /* ============ ОТМЕТКИ, ПОИСК, ФИЛЬТРЫ ============ */
@@ -921,12 +924,13 @@ function renderReport(r) {
   }).join('');
   let html = '<h2>Результат</h2>';
   const marksN = marks.size;
-  html += '<div class="kpis"><div class="kpi"><b>' + r.carF.length + '</b><span>Подписки на авто</span></div><div class="kpi"><b>' + r.following.length + '</b><span>Личные подписки</span></div><div class="kpi"><b>' + r.followers.length + '</b><span>Читают вас</span></div><div class="kpi"><b>' + r.carsN + '</b><span>Машин в гараже</span></div></div>' + (marksN ? '<p class="small" style="margin:6px 0 0"><button class="diffclose" data-clearmarks="1">Сбросить отметки (' + marksN + ')</button></p>' : '');
+  const blogOff = r.includeBlog === false || (!r.following.length && !r.followers.length);
+  html += '<div class="kpis"><div class="kpi"><b>' + r.carF.length + '</b><span>Подписки на авто</span></div>' + (blogOff ? '' : '<div class="kpi"><b>' + r.following.length + '</b><span>Личные подписки</span></div><div class="kpi"><b>' + r.followers.length + '</b><span>Читают вас</span></div>') + '<div class="kpi"><b>' + r.carsN + '</b><span>Машин в гараже</span></div></div>' + (marksN ? '<p class="small" style="margin:6px 0 0"><button class="diffclose" data-clearmarks="1">Сбросить отметки (' + marksN + ')</button></p>' : '');
   const total = r.total || (r.s1.length + r.s2.length + r.s3.length + r.s4a.length + r.s4b.length + r.s5.length);
   const mutual = r.s1.length + r.s3.length + r.s4a.length + r.s4b.length;
   const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
   html += '<div class="d2bar"><i style="width:' + pct + '%"></i></div>';
-  html += '<p><b>Взаимность: <span class="d2pct">' + pct + '%</span></b> <span class="small">— взаимных ' + mutual + ' из ' + total + ' (авто ↔ авто: ' + r.s1.length + ' · профиль ↔ профиль: ' + r.s3.length + ' · смешанных: ' + (r.s4a.length + r.s4b.length) + ')</span></p>';
+  html += '<p><b>Взаимность: <span class="d2pct">' + pct + '%</span></b> <span class="small">— взаимных ' + mutual + ' из ' + total + ' (авто ↔ авто: ' + r.s1.length + (blogOff ? '' : ' · профиль ↔ профиль: ' + r.s3.length) + ' · смешанных: ' + (r.s4a.length + r.s4b.length) + ')</span></p>';
   const deepActive = r.deepMode || (r.deepChecked || 0) > 0;
   const remain = r.remainingDeepCount || 0;
   if (deepActive) {
@@ -986,6 +990,7 @@ function ingestNew(data) {
   norm.deepNewChecked = data.deepNewChecked || 0;
   const snap = {
     profile: norm.profile, ts: Date.now(),
+    includeBlog: norm.includeBlog !== false,
     following: parseLines(norm.following),
     followers: parseLines(norm.followers),
     carFollowing: parseCarLines(norm.carFollowing),
@@ -1009,6 +1014,10 @@ function buildDiff(prev, next) {
     return m;
   };
   const diffM = (a, b) => { const out = []; a.forEach((v, k2) => { if (!b.has(k2)) out.push(Object.assign({}, v)); }); return out; };
+  /* Если текущий или прошлый отчёт собран без личного блога (v0.33beta), followers/following не сравниваем:
+     пустые списки — признак выключенного сбора, а не массовой отписки. Взаимность по машинам не затрагивается. */
+  const blogIn = x => x.includeBlog === false ? false : (x.includeBlog === true ? true : !!((x.followers || []).length || (x.following || []).length));
+  const bothBlog = blogIn(prev) && blogIn(next);
   const pFol = collect(prev.followers), nFol = collect(next.followers);
   const pSub = collect(prev.following), nSub = collect(next.following);
   const pCarF = collect(prev.carFollowing), nCarF = collect(next.carFollowing);
@@ -1019,9 +1028,9 @@ function buildDiff(prev, next) {
   pCars.forEach((v, k2) => { if (!nCars.has(k2)) lostCars.push({ n: v.n, h: k2, cars: [...v.cars] }); });
   nCars.forEach((v, k2) => { if (!pCars.has(k2)) gainedCars.push({ n: v.n, h: k2, cars: [...v.cars] }); });
   return {
-    lostFol: diffM(pFol, nFol), gainedFol: diffM(nFol, pFol),
+    lostFol: bothBlog ? diffM(pFol, nFol) : [], gainedFol: bothBlog ? diffM(nFol, pFol) : [],
     lostCars, gainedCars,
-    meUnfol: diffM(pSub, nSub), meNew: diffM(nSub, pSub),
+    meUnfol: bothBlog ? diffM(pSub, nSub) : [], meNew: bothBlog ? diffM(nSub, pSub) : [],
     meUnfolCars: diffM(pCarF, nCarF), meNewCars: diffM(nCarF, pCarF)
   };
 }

@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.32beta (SCRIPT_BUILD = 32)
+   Drive2 Mutuals — collector.js v0.33beta (SCRIPT_BUILD = 33)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.32beta';
-const SCRIPT_VERSION = '0.32beta';
-const SCRIPT_BUILD = 32;
+window.__d2CollectorVersion = '0.33beta';
+const SCRIPT_VERSION = '0.33beta';
+const SCRIPT_BUILD = 33;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -75,6 +75,7 @@ window.__d2StartCollector = async () => {
     logDebug('start', { v: SCRIPT_VERSION, build: SCRIPT_BUILD, ua: navigator.userAgent, href: location.href, nick: nick });
     const PROGRESS_KEY = 'd2_mutuals_progress_' + nick.toLowerCase();
     let INCLUDE_FORMER = false;
+    let INCLUDE_BLOG = false;
     /* Ссылка на кэш глубокой проверки в памяти (используется сбросом кэша ниже) */
     let deepCacheRef = null;
     const DEEP_MODE = await new Promise(resolve => {
@@ -125,14 +126,24 @@ window.__d2StartCollector = async () => {
       const formerTxt = document.createElement('span');
       formerTxt.textContent = 'Учитывать бывшие машины';
       formerLbl.appendChild(formerTxt);
-      badgeBtns.appendChild(fastBtn); badgeBtns.appendChild(fastDesc); badgeBtns.appendChild(deepBtn); badgeBtns.appendChild(deepDesc); if (clrBtn) badgeBtns.appendChild(clrBtn); badgeBtns.appendChild(formerLbl); badgeBtns.appendChild(cdEl);
+      const blogBox = document.createElement('input');
+      blogBox.type = 'checkbox';
+      blogBox.style.cssText = 'width:15px;height:15px;margin:0;accent-color:#4da3ff;cursor:pointer';
+      const blogLbl = document.createElement('label');
+      blogLbl.style.cssText = 'display:flex;align-items:center;gap:7px;margin-top:6px;font:12px system-ui;color:#c8d0dc;cursor:pointer;user-select:none';
+      blogLbl.appendChild(blogBox);
+      const blogTxt = document.createElement('span');
+      blogTxt.textContent = 'Учитывать личный блог (подписки профиля)';
+      blogLbl.appendChild(blogTxt);
+      badgeBtns.appendChild(fastBtn); badgeBtns.appendChild(fastDesc); badgeBtns.appendChild(deepBtn); badgeBtns.appendChild(deepDesc); if (clrBtn) badgeBtns.appendChild(clrBtn); badgeBtns.appendChild(formerLbl); badgeBtns.appendChild(blogLbl); badgeBtns.appendChild(cdEl);
       let left = 20, timer = null, done = false;
       const pick = deep => {
         if (done) return;
         done = true;
         if (timer) clearInterval(timer);
         INCLUDE_FORMER = !!(formerBox && formerBox.checked);
-        fastBtn.remove(); fastDesc.remove(); deepBtn.remove(); deepDesc.remove(); formerLbl.remove(); cdEl.remove();
+        INCLUDE_BLOG = !!(blogBox && blogBox.checked);
+        fastBtn.remove(); fastDesc.remove(); deepBtn.remove(); deepDesc.remove(); formerLbl.remove(); blogLbl.remove(); cdEl.remove();
         if (clrBtn) clrBtn.remove();
         resolve(deep);
       };
@@ -143,7 +154,8 @@ window.__d2StartCollector = async () => {
     dumpCtx.nick = nick;
     dumpCtx.mode = DEEP_MODE ? 'deep' : 'normal';
     dumpCtx.includeFormer = !!INCLUDE_FORMER;
-    logDebug('mode', { mode: dumpCtx.mode, includeFormer: dumpCtx.includeFormer });
+    dumpCtx.includeBlog = !!INCLUDE_BLOG;
+    logDebug('mode', { mode: dumpCtx.mode, includeFormer: dumpCtx.includeFormer, includeBlog: dumpCtx.includeBlog });
     window.addEventListener('beforeunload', handleBeforeUnload);
     if (DEEP_MODE) {
       phaseTag = '[Этап 1/2: Сбор списков]';
@@ -381,8 +393,16 @@ window.__d2StartCollector = async () => {
     const carsDone = progress && progress.cars ? progress.cars : [];
     say('Профиль: ' + nick);
     const snapshot = () => saveProgress({ t: Date.now(), following: following, followers: followers, carFollow: carFollow, carLinks: carLinks, cars: carsDone });
-    if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); setPct(DEEP_MODE ? 8 : 15); setEtl('Осталось примерно: ~20–45 сек'); }
-    if (!followers) { await wait(600); followers = await getList('/users/' + nick + '/followers', 'Подписчики'); snapshot(); setPct(DEEP_MODE ? 17 : 30); setEtl('Осталось примерно: ~12–25 сек'); }
+    if (INCLUDE_BLOG) {
+      if (!following) { following = await getList('/users/' + nick + '/following', 'Подписки на людей'); snapshot(); setPct(DEEP_MODE ? 8 : 15); setEtl('Осталось примерно: ~20–45 сек'); }
+      if (!followers) { await wait(600); followers = await getList('/users/' + nick + '/followers', 'Подписчики'); snapshot(); setPct(DEEP_MODE ? 17 : 30); setEtl('Осталось примерно: ~12–25 сек'); }
+    } else {
+      /* Чекбокс «Учитывать личный блог» снят: /following и /followers не открываем — экономим время и вес отчёта */
+      following = [];
+      followers = [];
+      say('Личный блог пропущен (по настройке) — собираю только машины.');
+      logDebug('blog_skipped', {});
+    }
     if (!carFollow) { await wait(600); carFollow = await getList('/users/' + nick + '/carsfollowing', 'Подписки на машины', 'cars'); snapshot(); setPct(DEEP_MODE ? 22 : 65); setEtl('Осталось примерно: ~5–15 сек'); }
     snapshot();
     say('Ищу машины в профиле...');
@@ -414,7 +434,7 @@ window.__d2StartCollector = async () => {
         logDebug('garage_filtered', { used: carLinks.length, skippedFormer: beforeN - carLinks.length, removedCarResults: beforeCars - carsDone.length });
       }
     }
-    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: carsDone, deepMode: !!DEEP_MODE, includeFormer: !!INCLUDE_FORMER, deepCacheHits: 0, scriptVersion: SCRIPT_VERSION };
+    const result = { app: 'drive2-mutuals', v: 1, generated: new Date().toISOString(), profile: nick, following: following, followers: followers, carFollowing: carFollow, cars: carsDone, deepMode: !!DEEP_MODE, includeFormer: !!INCLUDE_FORMER, includeBlog: !!INCLUDE_BLOG, deepCacheHits: 0, scriptVersion: SCRIPT_VERSION };
     dumpCtx.result = result;
     for (const c of carLinks.slice(carsDone.length)) {
       await wait(600);
