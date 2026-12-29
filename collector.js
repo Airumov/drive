@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.31beta (SCRIPT_BUILD = 31)
+   Drive2 Mutuals — collector.js v0.32beta (SCRIPT_BUILD = 32)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.31beta';
-const SCRIPT_VERSION = '0.31beta';
-const SCRIPT_BUILD = 31;
+window.__d2CollectorVersion = '0.32beta';
+const SCRIPT_VERSION = '0.32beta';
+const SCRIPT_BUILD = 32;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -627,11 +627,13 @@ window.__d2StartCollector = async () => {
       const payloadJson = JSON.stringify(result);
       if (enc) {
         const reportUrl = APP_URL + '#d=' + enc;
-        /* Большие аккаунты: URL-хэш небезопасен (браузеры обрезают ссылки ~60 000 символов) —
-           данные передаются через буфер обмена: PWA открывается с #clipboard и читает его */
-        if (reportUrl.length > 60000) {
+        /* Большие аккаунты: URL-хэш небезопасен (браузеры обрезают ссылки сверх ~350 000 символов) —
+           данные передаются через буфер обмена: PWA открывается с #clipboard и читает его.
+           Порог 350000: 1000–5000 подписчиков (~70–300 КБ) открываются напрямую в 1 клик */
+        if (reportUrl.length > 350000) {
+          const totalRecords = (result.following || []).length + (result.followers || []).length + (result.carFollowing || []).length + (result.cars || []).reduce((s, c) => s + ((c.nicks || []).length || 0), 0);
           const hint = document.createElement('div');
-          hint.textContent = 'Список очень большой (>20 000 записей) — данные скопированы в буфер, вставь их на открывшейся странице (Ctrl+V) или загрузи JSON-файл.';
+          hint.textContent = 'Список очень большой (' + totalRecords + ' записей) — данные скопированы в буфер, вставь их на открывшейся странице (Ctrl+V) или загрузи JSON-файл.';
           hint.style.cssText = 'font:12px system-ui;color:#f5a623;margin-top:8px';
           badgeBtns.appendChild(hint);
           const bo = document.createElement('a');
