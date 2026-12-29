@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.37beta (SCRIPT_BUILD = 37)
+   Drive2 Mutuals — collector.js v0.39beta (SCRIPT_BUILD = 39)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.37beta';
-const SCRIPT_VERSION = '0.37beta';
-const SCRIPT_BUILD = 37;
+window.__d2CollectorVersion = '0.39beta';
+const SCRIPT_VERSION = '0.39beta';
+const SCRIPT_BUILD = 39;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -93,7 +93,7 @@ window.__d2StartCollector = async () => {
       deepBtn.textContent = '🔍 Глубокий анализ';
       deepBtn.style.cssText = 'margin-top:8px;font:13px system-ui;padding:8px 12px;display:block;width:100%;background:#1c2130;color:#e8ecf3;border:1px solid #262b35;border-radius:8px;font-weight:600;cursor:pointer';
       const deepDesc = document.createElement('div');
-      deepDesc.textContent = 'Взаимность + поиск «мёртвых душ»: кто давно не заходил на сайт, продал авто или забросил БЖ. До 150 новых машин за проход, кэш 14 дней.';
+      deepDesc.textContent = 'Взаимность + поиск «мёртвых душ»: кто давно не заходил на сайт, продал авто или забросил БЖ. До 300 новых машин за проход, кэш 14 дней.';
       deepDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
       /* Кнопка сброса кэша глубокого анализа (показывается только если есть записи) */
       const deepCacheCount = (() => { try { return Object.keys(JSON.parse(localStorage.getItem('d2_deep_cache') || '{}')).length; } catch (e) { return 0; } })();
@@ -470,8 +470,9 @@ window.__d2StartCollector = async () => {
       });
       if (purgedFormer) { saveDeep(); logDebug('deep_former_purge', { purged: purgedFormer }); }
       const keyOfUrl = u => String(u || '').toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
-      const NEW_LIMIT = 150;
+      const NEW_LIMIT = 300; /* v0.38beta: 300 за проход — с v0.36beta все данные берутся с одной страницы машины, нагрузка вдвое ниже */
       let newCount = 0, limitReached = false, cacheHits = 0;
+      result.deepLimit = NEW_LIMIT;
       result.remainingDeepCount = 0;
       result.deepNewChecked = 0;
       const mutualSet = new Set();
@@ -782,7 +783,7 @@ window.__d2StartCollector = async () => {
     finishOk();
     const finalMsg = DEEP_MODE
       ? (result.deepStopReason === 'limit'
-          ? '✅ Проверено ' + (result.deepNewChecked || 0) + ' новых машин (лимит прохода 150). Готовлю прямую ссылку на отчёт...'
+          ? '✅ Проверено ' + (result.deepNewChecked || 0) + ' новых машин (лимит прохода ' + (result.deepLimit || 300) + '). Готовлю прямую ссылку на отчёт...'
           : result.deepStopReason === 'stop'
             ? '⏹ Остановлено — готовлю прямую ссылку на отчёт по собранному. Остальное допроверится при следующем запуске (кэш 14 дней).'
             : '✅ Глубокий анализ завершён. Готовлю прямую ссылку на отчёт...')
