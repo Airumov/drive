@@ -156,7 +156,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1 class="logo-row"><img src="./logo.jpeg" alt="Drive2 Mutuals" class="site-logo"><span class="vbadge">v0.34beta · Local &amp; Private</span></h1>
+<h1 class="logo-row"><img src="./logo.jpeg" alt="Drive2 Mutuals" class="site-logo"><span class="vbadge">v0.35beta · Local &amp; Private</span></h1>
 <p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
 
 <div class="card hidden" id="lastCard" style="padding:14px 16px">
@@ -179,7 +179,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
       <ol class="steps">
         <li><span class="stepnum">1</span><span>Один раз: перетащи кнопку ниже в панель закладок (или правый клик по ней → «Добавить в закладки»). Закладка привязана к этому приложению и обновляется сама.</span></li>
         <li><span class="stepnum">2</span><span>Открой страницу <b>своего</b> профиля: <a href="https://drive2.ru" target="_blank" rel="noopener">drive2.ru</a>/users/ТВОЙ_НИК/</span></li>
-        <li><span class="stepnum">3</span><span>Нажми на закладку на странице своего профиля — в бейдже выбери режим. По умолчанию бывшие машины не собираются — отметь «Учитывать бывшие машины», если нужны и они; в конце нажми «<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex-shrink:0" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Открыть готовый отчёт».</span></li>
+        <li><span class="stepnum">3</span><span>Нажми на закладку на странице своего профиля — в бейдже выбери режим:<br><b>⚡ Быстрый сбор</b> — нацелен на взаимность: за минуту покажет, кто подписан на тебя в ответ, а кто нет.<br><b>🔍 Глубокий анализ</b> — дополнительно выявляет неактивных пользователей («мёртвые души»), которые давно не заходят на сайт, продали машину или не ведут БЖ. По умолчанию бывшие машины не собираются — отметь «Учитывать бывшие машины», если нужны и они; в конце нажми «<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex-shrink:0" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Открыть готовый отчёт».</span></li>
       </ol>
       <div class="bmrow">
         <a id="bm" class="bm" href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Drive2: собрать списки</a>
@@ -214,7 +214,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.34beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.35beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Drive2: собрать списки</a>
@@ -282,8 +282,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.34beta';
-const SCRIPT_BUILD = 34;
+const APP_VERSION = '0.35beta';
+const SCRIPT_BUILD = 35;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);

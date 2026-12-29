@@ -84,16 +84,16 @@ window.__d2StartCollector = async () => {
       pickTitle.style.cssText = 'font:13px system-ui;font-weight:700;margin-bottom:2px';
       badgeTxt.appendChild(pickTitle);
       const fastBtn = document.createElement('button');
-      fastBtn.textContent = '⚡ Обычный сбор (быстро)';
+      fastBtn.textContent = '⚡ Быстрый сбор';
       fastBtn.style.cssText = 'margin-top:8px;font:13px system-ui;padding:8px 12px;display:block;width:100%;background:#4da3ff;color:#08243f;border:0;border-radius:8px;font-weight:700;cursor:pointer';
       const fastDesc = document.createElement('div');
-      fastDesc.textContent = 'Взаимность по машинам гаража — 15–30 сек.';
+      fastDesc.textContent = 'Только проверка взаимных подписок — ~30–60 сек.';
       fastDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
       const deepBtn = document.createElement('button');
-      deepBtn.textContent = '🔍 Глубокий анализ (визиты и БЖ)';
+      deepBtn.textContent = '🔍 Глубокий анализ';
       deepBtn.style.cssText = 'margin-top:8px;font:13px system-ui;padding:8px 12px;display:block;width:100%;background:#1c2130;color:#e8ecf3;border:1px solid #262b35;border-radius:8px;font-weight:600;cursor:pointer';
       const deepDesc = document.createElement('div');
-      deepDesc.textContent = '+ визиты и БЖ. До 150 новых машин за раз, с кэшем 14 дней.';
+      deepDesc.textContent = 'Взаимность + поиск «мёртвых душ»: кто давно не заходил на сайт, продал авто или забросил БЖ. До 150 новых машин за проход, кэш 14 дней.';
       deepDesc.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:3px';
       /* Кнопка сброса кэша глубокого анализа (показывается только если есть записи) */
       const deepCacheCount = (() => { try { return Object.keys(JSON.parse(localStorage.getItem('d2_deep_cache') || '{}')).length; } catch (e) { return 0; } })();
@@ -115,7 +115,7 @@ window.__d2StartCollector = async () => {
         };
       }
       const cdEl = document.createElement('div');
-      cdEl.textContent = 'Автозапуск обычного сбора через 20 сек...';
+      cdEl.textContent = 'Автозапуск быстрого сбора через 20 сек...';
       cdEl.style.cssText = 'font:11px monospace;color:#8b93a3;margin-top:8px';
       const formerBox = document.createElement('input');
       formerBox.type = 'checkbox';
@@ -149,7 +149,7 @@ window.__d2StartCollector = async () => {
       };
       fastBtn.onclick = () => pick(false);
       deepBtn.onclick = () => pick(true);
-      timer = setInterval(() => { left--; if (left <= 0) pick(false); else cdEl.textContent = 'Автозапуск обычного сбора через ' + left + ' сек...'; }, 1000);
+      timer = setInterval(() => { left--; if (left <= 0) pick(false); else cdEl.textContent = 'Автозапуск быстрого сбора через ' + left + ' сек...'; }, 1000);
     });
     dumpCtx.nick = nick;
     dumpCtx.mode = DEEP_MODE ? 'deep' : 'normal';
@@ -161,7 +161,7 @@ window.__d2StartCollector = async () => {
       phaseTag = '[Этап 1/2: Сбор списков]';
       say('🔍 Глубокий анализ. Собираю списки — прямую ссылку на отчёт дам в конце.');
     } else {
-      say('⚡ Обычный сбор запущен — прогресс показываю здесь. Прямую ссылку на отчёт дам в конце.');
+      say('⚡ Быстрый сбор запущен — прогресс показываю здесь. Прямую ссылку на отчёт дам в конце.');
     }
     /* ===== Прогресс-бар (шаг 5%) ===== */
     const pbWrap = document.createElement('div');
