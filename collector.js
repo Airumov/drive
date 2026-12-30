@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.41beta (SCRIPT_BUILD = 41)
+   Drive2 Mutuals — collector.js v0.43beta (SCRIPT_BUILD = 43)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.41beta';
-const SCRIPT_VERSION = '0.41beta';
-const SCRIPT_BUILD = 41;
+window.__d2CollectorVersion = '0.43beta';
+const SCRIPT_VERSION = '0.43beta';
+const SCRIPT_BUILD = 43;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -665,23 +665,34 @@ window.__d2StartCollector = async () => {
               const doc2 = new DOMParser().parseFromString(html2, 'text/html');
               /* v0.40beta: скрипты/стили вырезаются — дамп v0.39 показывал window.dataLayer в начале fragment */
               doc2.querySelectorAll('script, style, noscript').forEach(el => el.remove());
-              /* v0.41beta: вырезается верхняя навигация/шапка сайта (Редактирование профиля · Поиск · Гараж) —
-                 иначе она занимала первые 2500 символов, а блок профиля пользователя оставался за срезом */
               doc2.querySelectorAll('header, nav, .c-top-nav, .l-header, .c-menu').forEach(el => el.remove());
               const main2 = doc2.body ? (doc2.body.querySelector('main, .l-page') || null) : null;
               const scope2 = main2 || doc2.body;
               const txt2 = scope2 ? scope2.innerText : '';
-              /* Статус ищем в шапке профиля (.c-user-header/.u-header) или в первых 5000 симв. очищенного текста —
-                 полный текст не сканируем, чтобы не цеплять «Был владельцем…» из текста БЖ */
+              /* v0.43beta: ранней обрезки больше нет — блок автора («Ник → город → Был … назад → Подписан на …»)
+                 стоит на глубине 2500–8000 символов, и slice(0, 2500/5000) резал текст прямо перед «Был … назад».
+                 Статус ищем по всему очищенному тексту до 15000 символов: сначала точный матч «ник → … → Был …»
+                 (окно 80 симв.), затем общий поиск; комментарии/лента отрезаются по первому «Подписан на».
+                 Ложные «Был водителем/владельцем», «были в плюсе», «были на концерте» отсекают ROLE_RE/visitBodyOk */
               const headerEl2 = scope2 ? (scope2.querySelector('.c-user-header, .u-header') || null) : null;
-              const head2 = headerEl2 ? (headerEl2.textContent || '') : txt2.slice(0, 5000);
+              const fullHead2 = (headerEl2 ? (headerEl2.textContent || '') + ' \n ' : '') + (txt2 || '').slice(0, 15000);
+              /* Ник владельца из ownKey — не nick просматриваемого профиля (в deep-цикле они разные) */
+              const ownNick = ownKey.replace(/^\/users\//i, '').replace(/\/+$/, '');
+              const nickEsc = ownNick.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const vmNickRaw = nickEsc ? fullHead2.match(new RegExp(nickEsc + '[^\\n]{0,80}?(Был[аи]?\\s+[^.,\\n]{1,40})', 'i')) : null;
+              const vmNick = vmNickRaw && !ROLE_RE.test(vmNickRaw[0]) && !/был[аи]?\s+в плюсе/i.test(vmNickRaw[0]) && visitBodyOk(vmNickRaw[1]) ? vmNickRaw : null;
+              /* Комментарии/лента — ниже блока автора («Подписан на …»): отрезаем, чтобы «были … назад» из
+                 обсуждений не считались визитом. Сам визит стоит перед этой фразой и остаётся */
+              const cutIdx = fullHead2.search(/Подписан на(?![а-яёА-ЯЁ])/i);
+              const head2 = cutIdx > 0 ? fullHead2.slice(0, cutIdx) : fullHead2;
               const isOn = /онлайн/i.test(head2);
               const vmFull = head2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
               const vmShortRaw = vmFull ? null : head2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
-              /* «был водителем/владельцем» — история авто, «был(и) в плюсе» — статистика плюсов: не статус визита */
-              const vmShort = vmShortRaw && !ROLE_RE.test(vmShortRaw[0]) && !/был[аи]?\s+в плюсе/i.test(vmShortRaw[0]) && visitBodyOk(vmShortRaw[1]) ? vmShortRaw : null;
-              const vmRaw = isOn ? 'Онлайн' : (vmFull ? vmFull[0].replace(/\s+/g, ' ').trim() : (vmShort ? vmShort[0].replace(/\s+/g, ' ').trim() : ''));
-              const od2 = { checkedAt: Date.now(), visitMonthsAgo: isOn ? 0 : (vmFull ? relToMonths(vmFull[1]) : (vmShort ? relToMonths(vmShort[1]) : null)), visitRaw: vmRaw || null };
+              /* «был водителем/владельцем» — история авто, «был(и) в плюсе» — статистика плюсов: не статус визита.
+                 Приоритет: точный матч по нику → общий короткий матч */
+              const vmShort = vmNick ? vmNick[1] : (vmShortRaw && !ROLE_RE.test(vmShortRaw[0]) && !/был[аи]?\s+в плюсе/i.test(vmShortRaw[0]) && visitBodyOk(vmShortRaw[1]) ? vmShortRaw[0] : null);
+              const vmRaw = isOn ? 'Онлайн' : (vmFull ? vmFull[0].replace(/\s+/g, ' ').trim() : (vmShort ? vmShort.replace(/\s+/g, ' ').trim() : ''));
+              const od2 = { checkedAt: Date.now(), visitMonthsAgo: isOn ? 0 : (vmFull ? relToMonths(vmFull[1]) : (vmShort ? relToMonths(vmShort) : null)), visitRaw: vmRaw || null };
               if (!vmRaw) logDebug('deep_visit_null', { url: ownKey, fragment: (txt2 || '').slice(0, 1500) });
               console.log('[D2 Deep]', ownKey, od2);
               od = od2;

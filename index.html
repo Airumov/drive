@@ -123,6 +123,12 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
    карточка растягивается в пустой белый прямоугольник */
 #filterTags{margin-top:8px}
 .deepbadge{display:inline-block;font:11px 'JetBrains Mono',ui-monospace,monospace;color:var(--muted);background:rgba(15,23,42,.05);border:1px solid rgba(15,23,42,.1);border-radius:6px;padding:1px 6px;margin-left:5px;vertical-align:middle;white-space:nowrap}
+/* Сегментированная диаграмма структуры аудитории (v0.42beta): высота 10px, зазоры 2px между сегментами,
+   скругление даёт контейнер с overflow:hidden; сегменты — с title-подсказкой и плавным width */
+.segbar{display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden;margin:10px 0 6px}
+.segbar>i{display:block;height:100%;min-width:2px;transition:width .8s var(--ease)}
+.seglegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin:0 0 6px;font-variant-numeric:tabular-nums}
+.seglegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .steps a{color:#2563eb}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(15,23,42,.1);box-shadow:0 10px 30px -8px rgba(15,23,42,.2);color:var(--text);border-radius:999px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
@@ -156,8 +162,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1 class="logo-row"><img src="./logo.jpeg" alt="Drive2 Mutuals" class="site-logo"><span class="vbadge">v0.41beta · Local &amp; Private</span></h1>
-<p class="sub">Кто из твоих подписок читает тебя или твои машины — а кто нет. Всё считается в браузере, данные никуда не уходят.</p>
+<h1 class="logo-row"><img src="./logo.jpeg" alt="Drive2 Mutuals" class="site-logo"><span class="vbadge">v0.43beta · Local &amp; Private</span></h1>
+<p class="sub">Порядок в подписках на Drive2: проверка взаимности, бывших авто и неактивных аккаунтов.</p>
 
 <div class="card hidden" id="lastCard" style="padding:14px 16px">
   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -214,7 +220,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.41beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.43beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Drive2: собрать списки</a>
@@ -282,8 +288,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.41beta';
-const SCRIPT_BUILD = 41;
+const APP_VERSION = '0.43beta';
+const SCRIPT_BUILD = 43;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
@@ -770,7 +776,8 @@ const FTAGS = [
   { id: 'former', label: 'Бывшие авто' },
   { id: 'lowposts', label: 'Пустой БЖ (≤ 2 записей)' },
   { id: 'out1', label: 'Нет > 1 мес.' },
-  { id: 'out2', label: 'Нет ≥ 2 мес.' }
+  { id: 'out2', label: 'Нет ≥ 2 мес.' },
+  { id: 'cleanup', label: '🔥 Кандидаты на чистку' }
 ];
 const activeTags = {};
 let lastTagCounts = null;
@@ -853,6 +860,16 @@ const prettyCar = s => {
   }).join(' ');
   return t || 'без названия';
 };
+/* Сегментированная горизонтальная диаграмма (v0.42beta): ненулевые сегменты с зазором 2px,
+   подсказка title — точное количество и процент; легенда с цифрами и процентами под полоской */
+function segBar(rows) {
+  const sum = rows.reduce((s, r) => s + r.n, 0);
+  if (!sum) return '';
+  const pct = n => Math.round(1000 * n / sum) / 10;
+  const vis = rows.filter(r => r.n > 0);
+  return '<div class="segbar">' + vis.map(r => '<i style="width:' + Math.max(.5, pct(r.n)) + '%;background:' + r.color + '" title="' + esc(r.label + ': ' + r.n + ' (' + pct(r.n) + '%)') + '"></i>').join('') + '</div>' +
+    '<div class="seglegend">' + vis.map(r => '<span><i style="background:' + r.color + '"></i>' + esc(r.label) + ' — ' + r.n + ' (' + pct(r.n) + '%)</span>').join('') + '</div>';
+}
 const markKey = x => linkOf(x);
 function toggleMark(key) {
   const marks = loadMarks();
@@ -883,7 +900,7 @@ function renderReport(r) {
   renderCarTabs();
   const marks = loadMarks();
   r.s1.forEach(x => x.sec = 's1'); r.s2.forEach(x => x.sec = 's2'); r.s3.forEach(x => x.sec = 's3'); r.s4a.forEach(x => x.sec = 's4a'); r.s4b.forEach(x => x.sec = 's4b'); r.s5.forEach(x => x.sec = 's5'); r.revCar.forEach(x => x.sec = 's6a'); r.revProf.forEach(x => x.sec = 's6b');
-  const tc = { former: 0, lowposts: 0, out1: 0, out2: 0 };
+  const tc = { former: 0, lowposts: 0, out1: 0, out2: 0, cleanup: 0 };
   [].concat(r.s1, r.s2, r.s3, r.s4a, r.s4b, r.s5).forEach(x => {
     const cs = (x.d && x.d.cars) ? Object.values(x.d.cars) : [];
     if (cs.some(c => c.isFormer)) tc.former++;
@@ -891,6 +908,8 @@ function renderReport(r) {
     const vm = x.d ? x.d.visitMonthsAgo : (x.v ? visitToMonths(x.v) : null);
     if (vm === 1) tc.out1++;
     if (vm != null && vm >= 2) tc.out2++;
+    /* Комбо-фильтр (v0.42beta): без взаимности И (не заходил > 1 мес. ИЛИ продал машину ИЛИ пустой БЖ) */
+    if ((x.sec === 's2' || x.sec === 's5') && ((vm != null && vm >= 1) || cs.some(c => c.isFormer) || cs.some(c => c.postsCount != null && c.postsCount <= 2))) tc.cleanup++;
   });
   renderFilterTags(tc);
   const q = (searchFilter || '').trim().toLowerCase();
@@ -900,6 +919,14 @@ function renderReport(r) {
   const vmOf = x => x.d ? x.d.visitMonthsAgo : (x.v ? visitToMonths(x.v) : null);
   const deepOk = x => {
     const d = x.d || {}, cs = d.cars ? Object.values(d.cars) : [];
+    /* Комбо-фильтр «Кандидаты на чистку» (v0.42beta): только без взаимности (s2/s5),
+       из них — неактивные > 1 мес., бывшие авто или пустой БЖ */
+    if (activeTags.cleanup) {
+      if (x.sec !== 's2' && x.sec !== 's5') return false;
+      const vmC = vmOf(x);
+      const bad = (vmC != null && vmC >= 1) || cs.some(c => c.isFormer) || cs.some(c => c.postsCount != null && c.postsCount <= 2);
+      if (!bad) return false;
+    }
     if (activeTags.former && !cs.some(c => c.isFormer)) return false;
     if (activeTags.lowposts && !cs.some(c => c.postsCount != null && c.postsCount <= 2)) return false;
     if (activeTags.out1 && vmOf(x) !== 1) return false;
@@ -933,11 +960,34 @@ function renderReport(r) {
   const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
   html += '<div class="d2bar"><i style="width:' + pct + '%"></i></div>';
   html += '<p><b>Взаимность: <span class="d2pct">' + pct + '%</span></b> <span class="small">— взаимных ' + mutual + ' из ' + total + ' (авто ↔ авто: ' + r.s1.length + (blogOff ? '' : ' · профиль ↔ профиль: ' + r.s3.length) + ' · смешанных: ' + (r.s4a.length + r.s4b.length) + ')</span></p>';
+  /* Диаграмма структуры аудитории (v0.42beta): взаимные / читают только вас / без взаимности */
+  html += segBar([
+    { label: 'Взаимные', n: mutual, color: '#10b981' },
+    { label: 'Читают только вас', n: r.revCar.length + r.revProf.length, color: '#f59e0b' },
+    { label: 'Без взаимности', n: r.s2.length + r.s5.length, color: '#f43f5e' }
+  ]);
   const deepActive = r.deepMode || (r.deepChecked || 0) > 0;
   const remain = r.remainingDeepCount || 0;
   if (deepActive) {
     const totalDeep = (r.deepChecked || 0) + remain;
     html += '<div class="deepnote"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex-shrink:0" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Глубокий анализ: проверено ' + (r.deepChecked || 0) + ' из ' + totalDeep + ' машин (в кэше: ' + (r.deepCacheHits || 0) + ' · осталось непроверенных: ' + remain + ')' + (remain > 0 ? ' — запустите глубокий анализ повторно позже, скрипт продолжит с места остановки (кэш 14 дней).' : '') + '</div>';
+  }
+  if (deepActive) {
+    /* Диаграмма «Активность подписок» (v0.42beta): активные/неактивные по визитам, отдельной категорией —
+       бывшие машины и пустой БЖ; люди без deep-данных (визит неизвестен) в диаграмму не попадают */
+    let actN = 0, inactN = 0, deadN = 0;
+    [].concat(r.s1, r.s2, r.s3, r.s4a, r.s4b, r.s5).forEach(x => {
+      const cs = (x.d && x.d.cars) ? Object.values(x.d.cars) : [];
+      if (cs.some(c => c.isFormer) || cs.some(c => c.postsCount != null && c.postsCount <= 2)) { deadN++; return; }
+      const vm = vmOf(x);
+      if (vm == null) return;
+      if (vm < 1) actN++; else inactN++;
+    });
+    html += segBar([
+      { label: 'Активные (< 1 мес.)', n: actN, color: '#10b981' },
+      { label: 'Неактивные (> 1 мес.)', n: inactN, color: '#f97316' },
+      { label: 'Бывшие / Пустой БЖ', n: deadN, color: '#475569' }
+    ]);
   }
   if (q || carFilter || anyTag()) {
     const m = s1.length + s2.length + s3.length + s4a.length + s4b.length + s5.length + s6a.length + s6b.length;
@@ -1070,7 +1120,7 @@ document.addEventListener('click', e => {
   const ct = e.target.getAttribute && e.target.getAttribute('data-cartab');
   if (ct !== null) { carFilter = ct || null; renderCarTabs(); if (lastReport) renderReport(lastReport); return; }
   const ft = e.target.getAttribute && e.target.getAttribute('data-ftag');
-  if (ft) { e.preventDefault(); if (ft === 'all') { Object.keys(activeTags).forEach(k => activeTags[k] = false); } else activeTags[ft] = !activeTags[ft]; renderFilterTags(); if (lastReport) renderReport(lastReport); return; }
+  if (ft) { e.preventDefault(); if (ft === 'all') { Object.keys(activeTags).forEach(k => activeTags[k] = false); } else { activeTags[ft] = !activeTags[ft]; if (activeTags[ft] && ft === 'cleanup') { /* комбо включает всё сразу — остальные теги гасятся */ FTAGS.forEach(t => { if (t.id !== 'cleanup') activeTags[t.id] = false; }); } else if (activeTags[ft]) { activeTags.cleanup = false; } } renderFilterTags(); if (lastReport) renderReport(lastReport); return; }
   const ahd = e.target.closest ? e.target.closest('.acc-head') : null;
   if (ahd) { const acc = ahd.closest('.acc'); if (acc) { const accId = acc.getAttribute('data-acc'); openSecs[accId] = !acc.classList.contains('open'); acc.classList.toggle('open'); return; } }
   const sb = e.target.closest ? e.target.closest('a.support-btn') : null;
