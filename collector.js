@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.39beta (SCRIPT_BUILD = 39)
+   Drive2 Mutuals — collector.js v0.40beta (SCRIPT_BUILD = 40)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.39beta';
-const SCRIPT_VERSION = '0.39beta';
-const SCRIPT_BUILD = 39;
+window.__d2CollectorVersion = '0.40beta';
+const SCRIPT_VERSION = '0.40beta';
+const SCRIPT_BUILD = 40;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -552,6 +552,9 @@ window.__d2StartCollector = async () => {
             try {
               const html = await deepFetch('https://www.drive2.ru' + carUrl);
               const doc = new DOMParser().parseFromString(html, 'text/html');
+              /* v0.40beta: скрипты/стили (Яндекс.Метрика и пр.) вырезаются до текстового поиска —
+                 иначе window.dataLayer попадает в txt и в fragment дампа, а визит не находится */
+              doc.querySelectorAll('script, style, noscript').forEach(el => el.remove());
               const txt = doc.body ? doc.body.textContent : '';
               /* v0.34beta: isFormer строго по заголовку описания на самой странице машины:
                  «Про мою бывшую» — продана; «Про мою машину» — актуальная. Слова «бывш» в теле
@@ -573,16 +576,24 @@ window.__d2StartCollector = async () => {
                 const bjSeen = txt.indexOf('Бортжурнал') >= 0;
                 postsCount = bj ? parseInt(bj[1], 10) : (doc.querySelectorAll('article').length || (bjSeen ? 0 : null));
               }
-              /* v0.36beta: визит владельца — из блока автора машины (ссылка /users/ собственника + статус «Был…/Онлайн» рядом);
-                 отдельный запрос на /users/ потом не нужен. Контейнер ограничен по длине — не цепляем случайный текст БЖ */
+              /* v0.40beta: визит владельца — из блока автора машины: сначала ближайший .c-user-card/.x-box, затем подъём по родителям
+                 до 6 уровней; стоп — контейнер > 1200 симв. или содержит заголовок «Про мою машину/бывшую»
+                 (там статус слился с текстом БЖ, и его нельзя считать). Фолбэк — запрос /users/ ниже */
               carVisit = null;
               const ownLinks = [...doc.querySelectorAll('a[href*="/users/"]')].filter(a => keyOfUrl(a.getAttribute('href') || '') === ownKey);
               for (const a of ownLinks) {
+                if (carVisit) break;
+                const startNodes = [];
+                const card = a.closest('.c-user-card, .x-box');
+                if (card) startNodes.push(card);
                 let p = a;
-                for (let lvl = 0; lvl < 4 && p && !carVisit; lvl++) {
-                  p = p.parentElement;
-                  if (p && p.textContent.length <= 1200) carVisit = visitInfo(p.textContent) || null;
-                  else if (p) break;
+                for (let lvl = 0; lvl < 6 && p; lvl++) { p = p.parentElement; if (p && startNodes.indexOf(p) < 0) startNodes.push(p); }
+                for (const node of startNodes) {
+                  const tc = node.textContent || '';
+                  if (/про\s+мою\s+(бывшую|машину)/i.test(tc)) break;
+                  if (tc.length > 1200) break;
+                  carVisit = visitInfo(tc) || null;
+                  if (carVisit) break;
                 }
               }
               if (!hasFormerHead && !hasActualHead && postsCount == null) logDebug('deep_empty_parse', { url: carUrl, fragment: (txt || '').slice(0, 1500) });
@@ -612,7 +623,10 @@ window.__d2StartCollector = async () => {
         if (stopFlag) break;
         if (rec.visitMonthsAgo === null) {
           let od = deepCache['u:' + ownKey];
-          const freshOd = od && Date.now() - (od.checkedAt || 0) <= DEEP_TTL;
+          /* v0.40beta: запись без визита (visitMonthsAgo === null и visitRaw нет — «сломанные» из v0.39beta)
+             считается неполной и перепроверяется через 1 час вместо 14 дней */
+          const odIncomplete = od && od.visitMonthsAgo == null && !od.visitRaw;
+          const freshOd = od && Date.now() - (od.checkedAt || 0) <= (odIncomplete ? 3600000 : DEEP_TTL);
           if (freshOd) { cacheHits++; }
           else if (knownVisit.get(ownKey)) {
             /* Статус уже собран из списков — запрос профиля не нужен */
@@ -632,10 +646,17 @@ window.__d2StartCollector = async () => {
             try {
               const html2 = await deepFetch('https://www.drive2.ru' + ownKey);
               const doc2 = new DOMParser().parseFromString(html2, 'text/html');
-              const txt2 = doc2.body ? doc2.body.innerText : '';
-              const isOn = /онлайн/i.test(txt2);
-              const vmFull = txt2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
-              const vmShortRaw = vmFull ? null : txt2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
+              /* v0.40beta: скрипты/стили вырезаются — дамп v0.39 показывал window.dataLayer в начале fragment */
+              doc2.querySelectorAll('script, style, noscript').forEach(el => el.remove());
+              const body2 = doc2.body;
+              const txt2 = body2 ? body2.innerText : '';
+              /* Статус ищем в шапке профиля (.c-user-header/.u-header) или в первых 2500 симв. очищенного текста —
+                 полный body.innerText не сканируем, чтобы не цеплять «Был владельцем…» из текста БЖ */
+              const headerEl2 = body2 ? (body2.querySelector('.c-user-header, .u-header') || null) : null;
+              const head2 = headerEl2 ? (headerEl2.textContent || '') : txt2.slice(0, 2500);
+              const isOn = /онлайн/i.test(head2);
+              const vmFull = head2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
+              const vmShortRaw = vmFull ? null : head2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
               /* «был водителем/владельцем» — история авто, «был(и) в плюсе» — статистика плюсов: не статус визита */
               const vmShort = vmShortRaw && !ROLE_RE.test(vmShortRaw[0]) && !/был[аи]?\s+в плюсе/i.test(vmShortRaw[0]) && visitBodyOk(vmShortRaw[1]) ? vmShortRaw : null;
               const vmRaw = isOn ? 'Онлайн' : (vmFull ? vmFull[0].replace(/\s+/g, ' ').trim() : (vmShort ? vmShort[0].replace(/\s+/g, ' ').trim() : ''));
