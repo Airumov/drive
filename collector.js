@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.40beta (SCRIPT_BUILD = 40)
+   Drive2 Mutuals — collector.js v0.41beta (SCRIPT_BUILD = 41)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.40beta';
-const SCRIPT_VERSION = '0.40beta';
-const SCRIPT_BUILD = 40;
+window.__d2CollectorVersion = '0.41beta';
+const SCRIPT_VERSION = '0.41beta';
+const SCRIPT_BUILD = 41;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
@@ -527,15 +527,25 @@ window.__d2StartCollector = async () => {
       deepStartTs = Date.now();
       setEtl('Оценка времени: вычисляем темп...');
       const isFresh = cd => cd && Date.now() - (cd.checkedAt || 0) <= DEEP_TTL;
-      let preCached = 0;
-      order.forEach(it => { const u = keyOfUrl((carFollow[it.i].split(' | ').find(p => /^\/r\//i.test(p.trim())) || '').trim()); if (isFresh(deepCache[u])) preCached++; });
-      say('Проверяю ' + order.length + ' подписок на машины (не-взаимные — первыми). В кэше: ' + preCached + ' · Новых к проверке: ' + (order.length - preCached) + ' (лимит ' + NEW_LIMIT + ').');
-      logDebug('deep_start', { listCount: order.length, cached: preCached, cacheSize: Object.keys(deepCache).length });
-      const batchLimit = Math.max(1, Math.min(NEW_LIMIT, order.length - preCached));
-      let checked = 0, cachedCount = 0;
+      /* v0.41beta: «проверено» — любые сетевые проверки текущего батча: новые машины + перепроверки
+         неполных визитов из кэша. Лимит NEW_LIMIT и прогресс считаются от них — без «заморозки на 0/300».
+         incompleteUpper — верхняя оценка перепроверок: машина свежа в кэше, но визит профиля неизвестен */
+      let preCached = 0, incompleteUpper = 0;
+      order.forEach(it => {
+        const u = keyOfUrl((carFollow[it.i].split(' | ').find(p => /^\/r\//i.test(p.trim())) || '').trim());
+        if (!isFresh(deepCache[u])) return;
+        preCached++;
+        const ownKey0 = keyOfUrl(visOf(carFollow[it.i]).vk || '');
+        const od0 = deepCache['u:' + ownKey0];
+        if (!((od0 && od0.visitMonthsAgo != null) || knownVisit.get(ownKey0))) incompleteUpper++;
+      });
+      say('Проверяю ' + order.length + ' подписок на машины (не-взаимные — первыми). В кэше: ' + preCached + ' · Новых к проверке: ' + (order.length - preCached) + ' · Возможных перепроверок визитов: ' + incompleteUpper + ' (лимит ' + NEW_LIMIT + ').');
+      logDebug('deep_start', { listCount: order.length, cached: preCached, incompleteUpper: incompleteUpper, cacheSize: Object.keys(deepCache).length });
+      const batchLimit = Math.max(1, Math.min(NEW_LIMIT, (order.length - preCached) + incompleteUpper));
+      let checked = 0, cachedCount = 0, netCount = 0;
       for (const it of order) {
         if (stopFlag) break;
-        if (newCount >= NEW_LIMIT) { limitReached = true; break; }
+        if (netCount >= NEW_LIMIT) { limitReached = true; break; }
         const parts = carFollow[it.i].split(' | ');
         const carUrl = keyOfUrl((parts.find(p => /^\/r\//i.test(p.trim())) || '').trim());
         const ownKey = keyOfUrl(visOf(carFollow[it.i]).vk);
@@ -551,11 +561,17 @@ window.__d2StartCollector = async () => {
           if (!fresh) {
             try {
               const html = await deepFetch('https://www.drive2.ru' + carUrl);
+              netCount++; /* v0.41beta: сетевая проверка машины — в лимит и прогресс */
               const doc = new DOMParser().parseFromString(html, 'text/html');
               /* v0.40beta: скрипты/стили (Яндекс.Метрика и пр.) вырезаются до текстового поиска —
                  иначе window.dataLayer попадает в txt и в fragment дампа, а визит не находится */
               doc.querySelectorAll('script, style, noscript').forEach(el => el.remove());
-              const txt = doc.body ? doc.body.textContent : '';
+              /* v0.41beta: верхняя навигация/шапка сайта вырезается — иначе меню могло дать ложный визит,
+                 а при фолбэках исказить счётчики; основной контент — main / .l-page */
+              doc.querySelectorAll('header, nav, .c-top-nav, .l-header, .c-menu').forEach(el => el.remove());
+              const mainCar = doc.body ? (doc.body.querySelector('main, .l-page') || null) : null;
+              const scopeCar = mainCar || doc.body;
+              const txt = scopeCar ? scopeCar.textContent : '';
               /* v0.34beta: isFormer строго по заголовку описания на самой странице машины:
                  «Про мою бывшую» — продана; «Про мою машину» — актуальная. Слова «бывш» в теле
                  страницы (блок «Бывшие машины» в гараже владельца и пр.) больше не дают ложных срабатываний */
@@ -580,7 +596,7 @@ window.__d2StartCollector = async () => {
                  до 6 уровней; стоп — контейнер > 1200 симв. или содержит заголовок «Про мою машину/бывшую»
                  (там статус слился с текстом БЖ, и его нельзя считать). Фолбэк — запрос /users/ ниже */
               carVisit = null;
-              const ownLinks = [...doc.querySelectorAll('a[href*="/users/"]')].filter(a => keyOfUrl(a.getAttribute('href') || '') === ownKey);
+              const ownLinks = [...(scopeCar || doc).querySelectorAll('a[href*="/users/"]')].filter(a => keyOfUrl(a.getAttribute('href') || '') === ownKey);
               for (const a of ownLinks) {
                 if (carVisit) break;
                 const startNodes = [];
@@ -645,15 +661,20 @@ window.__d2StartCollector = async () => {
           } else {
             try {
               const html2 = await deepFetch('https://www.drive2.ru' + ownKey);
+              netCount++; /* v0.41beta: перепроверка визита из кэша — полноценная сетевая проверка */
               const doc2 = new DOMParser().parseFromString(html2, 'text/html');
               /* v0.40beta: скрипты/стили вырезаются — дамп v0.39 показывал window.dataLayer в начале fragment */
               doc2.querySelectorAll('script, style, noscript').forEach(el => el.remove());
-              const body2 = doc2.body;
-              const txt2 = body2 ? body2.innerText : '';
-              /* Статус ищем в шапке профиля (.c-user-header/.u-header) или в первых 2500 симв. очищенного текста —
-                 полный body.innerText не сканируем, чтобы не цеплять «Был владельцем…» из текста БЖ */
-              const headerEl2 = body2 ? (body2.querySelector('.c-user-header, .u-header') || null) : null;
-              const head2 = headerEl2 ? (headerEl2.textContent || '') : txt2.slice(0, 2500);
+              /* v0.41beta: вырезается верхняя навигация/шапка сайта (Редактирование профиля · Поиск · Гараж) —
+                 иначе она занимала первые 2500 символов, а блок профиля пользователя оставался за срезом */
+              doc2.querySelectorAll('header, nav, .c-top-nav, .l-header, .c-menu').forEach(el => el.remove());
+              const main2 = doc2.body ? (doc2.body.querySelector('main, .l-page') || null) : null;
+              const scope2 = main2 || doc2.body;
+              const txt2 = scope2 ? scope2.innerText : '';
+              /* Статус ищем в шапке профиля (.c-user-header/.u-header) или в первых 5000 симв. очищенного текста —
+                 полный текст не сканируем, чтобы не цеплять «Был владельцем…» из текста БЖ */
+              const headerEl2 = scope2 ? (scope2.querySelector('.c-user-header, .u-header') || null) : null;
+              const head2 = headerEl2 ? (headerEl2.textContent || '') : txt2.slice(0, 5000);
               const isOn = /онлайн/i.test(head2);
               const vmFull = head2.match(/(?:Был|Была) на сайте\s+([^.,\n]{1,40})/i);
               const vmShortRaw = vmFull ? null : head2.match(/Был[аи]?\s+([^.,\n]{1,40})/i);
@@ -675,13 +696,15 @@ window.__d2StartCollector = async () => {
           if (od) { rec.visitMonthsAgo = od.visitMonthsAgo; if (od.visitRaw) rec.visitRaw = od.visitRaw; rec.checkedAt = Math.max(rec.checkedAt, od.checkedAt || 0); }
         }
         checked++;
-        say('В кэше: ' + cachedCount + ' · Новых: ' + newCount + ' / ' + NEW_LIMIT + ' (осталось: ' + Math.max(0, order.length - checked) + ')');
-        setPct(25 + 75 * Math.min(1, newCount / batchLimit));
-        /* Оценка оставшегося времени: с 3-й новой машины считаем реальный темп текущего прохода */
+        /* v0.41beta: «Проверено» — сетевые проверки текущего батча (машины + перепроверки профилей из кэша):
+           счётчик и полоса двигаются в реальном времени, лимит NEW_LIMIT не даёт 600–900 запросов */
+        say('В кэше: ' + cachedCount + ' · Проверено: ' + netCount + ' / ' + NEW_LIMIT + ' (осталось машин: ' + Math.max(0, order.length - checked) + ')');
+        setPct(25 + 75 * Math.min(1, netCount / batchLimit));
+        /* Оценка оставшегося времени: с 3-й сетевой проверки считаем реальный темп текущего прохода */
         if (deepStartTs) {
-          if (newCount >= 3) {
-            const avg = (Date.now() - deepStartTs) / 1000 / newCount;
-            setEtl('Осталось примерно: ' + fmtRemain(avg * Math.max(0, batchLimit - newCount)));
+          if (netCount >= 3) {
+            const avg = (Date.now() - deepStartTs) / 1000 / netCount;
+            setEtl('Осталось примерно: ' + fmtRemain(avg * Math.max(0, batchLimit - netCount)));
           } else {
             setEtl('Оценка времени: вычисляем темп...');
           }
