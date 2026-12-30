@@ -129,6 +129,12 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 .segbar>i{display:block;height:100%;min-width:2px;transition:width .8s var(--ease)}
 .seglegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin:0 0 6px;font-variant-numeric:tabular-nums}
 .seglegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* Тумблер «Скрыть отмеченных» (v0.45beta): матово-прозрачный, в активном режиме — янтарный акцент */
+.hmtoggle{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 11px;border-radius:999px;border:1px solid rgba(15,23,42,.14);background:rgba(255,255,255,.55);color:var(--muted);cursor:pointer;opacity:.95;transition:all .2s var(--ease)}
+.hmtoggle svg{flex-shrink:0}
+.hmtoggle.on{border-color:rgba(245,158,11,.55);background:rgba(245,158,11,.12);color:#92600a;font-weight:600;opacity:1}
+/* Приглушение фильтров с нулевым счётчиком (v0.45beta): результаты визуально не теряются среди нулей */
+.ctab.muted{opacity:.45;cursor:default;pointer-events:none}
 .steps a{color:#2563eb}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(15,23,42,.1);box-shadow:0 10px 30px -8px rgba(15,23,42,.2);color:var(--text);border-radius:999px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:9999;max-width:90vw}
 #toast.show{opacity:1}
@@ -162,7 +168,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 </head>
 <body>
 <div class="wrap">
-<h1 class="logo-row"><img src="./logo.jpeg" alt="Drive2 Mutuals" class="site-logo"><span class="vbadge">v0.44beta · Local &amp; Private</span></h1>
+<h1 class="logo-row"><img src="./logo.jpeg" alt="Drive2 Mutuals" class="site-logo"><span class="vbadge">v0.45beta · Local &amp; Private</span></h1>
 <p class="sub">Порядок в подписках на Drive2: проверка взаимности, бывших авто и неактивных аккаунтов.</p>
 
 <div class="card hidden" id="lastCard" style="padding:14px 16px">
@@ -220,7 +226,7 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 
 <div class="hidden" id="warnVersion">
   <div class="note" style="border:1px solid #f5a623;color:#f5c26b;background:rgba(245,166,35,.08)">
-    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.44beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
+    ⚠️ Вы использовали устаревшую версию закладки (актуальная: <b>v0.45beta</b>). Перетащите обновлённую кнопку ниже на панель закладок один раз, чтобы включить автообновления.
   </div>
   <div class="bmrow" style="margin-top:8px">
     <a id="bmWarn" class="bm" href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;flex-shrink:0" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Drive2: собрать списки</a>
@@ -288,8 +294,8 @@ pre{white-space:pre-wrap;word-break:break-all;font:12px/1.55 'JetBrains Mono',ui
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
-const APP_VERSION = '0.44beta';
-const SCRIPT_BUILD = 44;
+const APP_VERSION = '0.45beta';
+const SCRIPT_BUILD = 45;
 /* ============ ДИАГНОСТИКА: перехват ошибок страницы (для дампа состояния) ============ */
 const DEBUG_ERRORS = [];
 window.addEventListener('error', e => { try { DEBUG_ERRORS.push({ type: 'error', at: new Date().toISOString(), message: e.message, source: (e.filename || '') + ':' + (e.lineno || 0), stack: e.error && e.error.stack ? e.error.stack : null }); if (DEBUG_ERRORS.length > 20) DEBUG_ERRORS.shift(); } catch (x) {} }, true);
@@ -767,6 +773,13 @@ function compute() {
 /* ============ ОТМЕТКИ, ПОИСК, ФИЛЬТРЫ ============ */
 const MARKS_KEY = 'd2m-marks-v1';
 const SNAPSHOT_KEY = 'd2m-snapshot-v1';
+/* v0.45beta: режим «Скрыть отмеченных» — зачёркнутые чипы убираются из секций,
+   состояние сохраняется в localStorage; расчёт взаимности при этом не меняется */
+const HIDE_KEY = 'd2m-hidemarked-v1';
+let hideMarked = false;
+try { hideMarked = localStorage.getItem(HIDE_KEY) === '1'; } catch (e) {}
+const HIDE_EYE_ON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const HIDE_EYE_OFF = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>';
 let marksCache = null;
 function loadMarks() { if (marksCache) return marksCache; try { marksCache = new Set(JSON.parse(localStorage.getItem(MARKS_KEY) || '[]')); } catch (e) { marksCache = new Set(); } return marksCache; }
 function saveMarks() { try { localStorage.setItem(MARKS_KEY, JSON.stringify([...marksCache])); } catch (e) {} }
@@ -790,7 +803,7 @@ function renderFilterTags(counts) {
   const allOn = FTAGS.every(t => !activeTags[t.id]);
   host.classList.remove('hidden');
   host.innerHTML = '<button class="ctab' + (allOn ? ' on' : '') + '" data-ftag="all">Все</button>' +
-    FTAGS.map(t => '<button class="ctab' + (activeTags[t.id] ? ' on' : '') + '" data-ftag="' + t.id + '">' + esc(t.label) + ' (' + ((lastTagCounts && lastTagCounts[t.id]) || 0) + ')</button>').join('');
+    FTAGS.map(t => { const cnt = (lastTagCounts && lastTagCounts[t.id]) || 0; const dis = !cnt && !activeTags[t.id]; return '<button class="ctab' + (activeTags[t.id] ? ' on' : '') + (dis ? ' muted' : '') + '" data-ftag="' + t.id + '">' + esc(t.label) + ' (' + cnt + ')</button>'; }).join('');
 }
 function ruYears(n) { const d = n % 10, h = n % 100; if (d === 1 && h !== 11) return 'год'; if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return 'года'; return 'лет'; }
 function fmtMonths(m) {
@@ -940,6 +953,10 @@ function renderReport(r) {
     return out;
   };
   const s1 = F(r.s1), s2 = F(r.s2), s3 = F(r.s3), s4a = F(r.s4a), s4b = F(r.s4b), s5 = F(r.s5), s6a = F(r.revCar), s6b = F(r.revProf);
+  /* v0.45beta: «Скрыть отмеченных» — зачёркнутые чипы убираются из секций; расчёт взаимности,
+     проценты и диаграммы считаются от полных данных ДО этой фильтрации */
+  const cutMarked = a => hideMarked ? a.filter(x => !marks.has(markKey(x))) : a;
+  const s1v = cutMarked(s1), s2v = cutMarked(s2), s3v = cutMarked(s3), s4av = cutMarked(s4a), s4bv = cutMarked(s4b), s5v = cutMarked(s5), s6av = cutMarked(s6a), s6bv = cutMarked(s6b);
   const chip = (x, cls, info) => {
     const done = marks.has(markKey(x));
     return '<a class="chip' + (cls ? ' ' + cls : '') + (done ? ' done' : '') + '" target="_blank" rel="noopener" href="https://www.drive2.ru' + esc(linkOf(x)) + '"><span class="markbtn" data-mark="' + esc(markKey(x)) + '" title="' + (done ? 'Снять отметку' : 'Пометить: отписался / обработано') + '">' + (done ? '✓' : '×') + '</span><b>' + esc(x.n) + '</b>' + (info ? '<span class="carinfo">' + esc(info) + '</span>' : '') + deepBadge(x) + '</a>';
@@ -954,7 +971,7 @@ function renderReport(r) {
   let html = '<h2>Результат</h2>';
   const marksN = marks.size;
   const blogOff = r.includeBlog === false || (!r.following.length && !r.followers.length);
-  html += '<div class="kpis"><div class="kpi"><b>' + r.carF.length + '</b><span>Подписки на авто</span></div>' + (blogOff ? '' : '<div class="kpi"><b>' + r.following.length + '</b><span>Личные подписки</span></div><div class="kpi"><b>' + r.followers.length + '</b><span>Читают вас</span></div>') + '<div class="kpi"><b>' + r.carsN + '</b><span>Машин в гараже</span></div></div>' + (marksN ? '<p class="small" style="margin:6px 0 0"><button class="diffclose" data-clearmarks="1">Сбросить отметки (' + marksN + ')</button></p>' : '');
+  html += '<div class="kpis"><div class="kpi"><b>' + r.carF.length + '</b><span>Подписки на авто</span></div>' + (blogOff ? '' : '<div class="kpi"><b>' + r.following.length + '</b><span>Личные подписки</span></div><div class="kpi"><b>' + r.followers.length + '</b><span>Читают вас</span></div>') + '<div class="kpi"><b>' + r.carsN + '</b><span>Машин в гараже</span></div></div>' + (marksN ? '<p class="small" style="margin:6px 0 0"><button class="diffclose" data-clearmarks="1">Сбросить отметки (' + marksN + ')</button> <button type="button" class="hmtoggle' + (hideMarked ? ' on' : '') + '" data-hidemarked="1">' + (hideMarked ? HIDE_EYE_ON + 'Показать отмеченных' : HIDE_EYE_OFF + 'Скрыть отмеченных') + '</button></p>' : '');
   const total = r.total || (r.s1.length + r.s2.length + r.s3.length + r.s4a.length + r.s4b.length + r.s5.length);
   const mutual = r.s1.length + r.s3.length + r.s4a.length + r.s4b.length;
   const pct = total ? Math.min(100, Math.round(100 * mutual / total)) : 0;
@@ -970,7 +987,10 @@ function renderReport(r) {
   const remain = r.remainingDeepCount || 0;
   if (deepActive) {
     const totalDeep = (r.deepChecked || 0) + remain;
-    html += '<div class="deepnote"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex-shrink:0" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Глубокий анализ: проверено ' + (r.deepChecked || 0) + ' из ' + totalDeep + ' машин (в кэше: ' + (r.deepCacheHits || 0) + ' · осталось непроверенных: ' + remain + ')' + (remain > 0 ? ' — запустите глубокий анализ повторно позже, скрипт продолжит с места остановки (кэш 14 дней).' : '') + '</div>';
+    /* v0.45beta: лаконичный статус — техническая приписка (в кэше/осталось непроверенных)
+       убирается, когда проверено всё; при остатке — только сколько осталось допроверить */
+    const pctDeep = totalDeep ? Math.min(100, Math.round(100 * (r.deepChecked || 0) / totalDeep)) : 0;
+    html += '<div class="deepnote"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex-shrink:0" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> Глубокий анализ: проверено ' + (r.deepChecked || 0) + ' из ' + totalDeep + ' машин' + (remain > 0 ? ' · осталось допроверить: ' + remain + ' — запустите глубокий анализ повторно позже, скрипт продолжит с места остановки (кэш 14 дней).' : ' (' + pctDeep + '%)') + '</div>';
   }
   if (deepActive) {
     /* Диаграмма «Активность подписок» (v0.42beta): активные/неактивные по визитам, отдельной категорией —
@@ -990,7 +1010,7 @@ function renderReport(r) {
     ]);
   }
   if (q || carFilter || anyTag()) {
-    const m = s1.length + s2.length + s3.length + s4a.length + s4b.length + s5.length + s6a.length + s6b.length;
+    const m = s1v.length + s2v.length + s3v.length + s4av.length + s4bv.length + s5v.length + s6av.length + s6bv.length;
     $('#matchCount').textContent = 'Совпадений: ' + m + (q ? ' по «' + searchFilter.trim() + '»' : '') + (carFilter ? ' · машина: «' + carFilter + '»' : '') + (anyTag() ? ' · по фильтрам' : '');
   } else $('#matchCount').textContent = '';
   const sec = (id, dflt, title, body) => {
@@ -999,13 +1019,14 @@ function renderReport(r) {
     return '<div class="acc' + (openSecs[id] ? ' open' : '') + '" data-acc="' + id + '"><button type="button" class="acc-head"><span class="acc-arrow">▶</span><span>' + title + '</span></button><div class="acc-body"><div class="acc-inner">' + body + '</div></div></div>';
   };
   const lim = (id, arr, fn) => (arr.length <= 20 || expandedSecs[id]) ? fn(arr) : fn(arr.slice(0, 20)) + '<button class="showall" data-expand="' + id + '">Показать всех (' + arr.length + ')</button>';
+  const secTitle = (base, orig, shown) => hideMarked && shown < orig ? base + ' — ' + orig + ' → ' + shown : base + ' — ' + shown;
   const parts = [];
-  parts.push(sec('s2', true, 'Нет взаимности по машинам (вы читаете авто, вас — нет) — ' + s2.length, carChips(s2)));
-  parts.push(sec('s5', true, 'Нет взаимности по аккаунтам (вы подписаны на профиль, вас — нет) — ' + s5.length, chips(s5)));
-  parts.push(sec('s4', r.s4a.length + r.s4b.length > 0, 'Смешанная взаимность — ' + (s4a.length + s4b.length), (s4a.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его авто — он читает ваш профиль (' + s4a.length + '):</p>' + carChips(s4a) : '') + (s4b.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его профиль — он читает ваши авто (' + s4b.length + '):</p>' + carChips(s4b) : '')));
-  parts.push(sec('s1', false, 'Взаимность по машинам — ' + s1.length, lim('s1', s1, carChips)));
-  parts.push(sec('s3', false, 'Взаимность по аккаунтам — ' + s3.length, lim('s3', s3, chips)));
-  parts.push(sec('s6', false, 'Обратный список: читают вас, а вы их — нет — ' + (s6a.length + s6b.length), (s6a.length ? '<p class="small" style="margin:8px 0 2px">Читают ваши машины (' + s6a.length + '):</p>' + lim('s6a', s6a, carChips) : '') + (s6b.length ? '<p class="small" style="margin:8px 0 2px">Подписаны только на профиль (' + s6b.length + '):</p>' + lim('s6b', s6b, chips) : '')));
+  parts.push(sec('s2', true, secTitle('Нет взаимности по машинам (вы читаете авто, вас — нет)', s2.length, s2v.length), carChips(s2v)));
+  parts.push(sec('s5', true, secTitle('Нет взаимности по аккаунтам (вы подписаны на профиль, вас — нет)', s5.length, s5v.length), chips(s5v)));
+  parts.push(sec('s4', r.s4a.length + r.s4b.length > 0, secTitle('Смешанная взаимность', s4a.length + s4b.length, s4av.length + s4bv.length), (s4av.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его авто — он читает ваш профиль (' + s4av.length + '):</p>' + carChips(s4av) : '') + (s4bv.length ? '<p class="small" style="margin:8px 0 2px">Вы читаете его профиль — он читает ваши авто (' + s4bv.length + '):</p>' + carChips(s4bv) : '')));
+  parts.push(sec('s1', false, secTitle('Взаимность по машинам', s1.length, s1v.length), lim('s1', s1v, carChips)));
+  parts.push(sec('s3', false, secTitle('Взаимность по аккаунтам', s3.length, s3v.length), lim('s3', s3v, chips)));
+  parts.push(sec('s6', false, secTitle('Обратный список: читают вас, а вы их — нет', s6a.length + s6b.length, s6av.length + s6bv.length), (s6av.length ? '<p class="small" style="margin:8px 0 2px">Читают ваши машины (' + s6av.length + '):</p>' + lim('s6a', s6av, carChips) : '') + (s6bv.length ? '<p class="small" style="margin:8px 0 2px">Подписаны только на профиль (' + s6bv.length + '):</p>' + lim('s6b', s6bv, chips) : '')));
   const shown = parts.filter(Boolean);
   html += shown.length ? shown.join('') : '<p class="small">Под текущие фильтры ничего не попало.</p>';
   html += '<div class="support-report"><div class="support-card-bg support-row" style="padding:12px 14px;border-radius:var(--r-md)"><div class="support-text"><span class="support-badge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg></span><div><p class="support-title">Нравится Drive2 Mutuals?</p><p class="support-sub">Сервис бесплатный и работает без серверов — можно угостить автора кофе.</p></div></div><a class="support-btn" href="https://pay.cloudtips.ru/p/5f072f19" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>Поддержать проект</a></div></div>';
@@ -1119,6 +1140,8 @@ document.addEventListener('click', e => {
   if (ex) { e.preventDefault(); e.stopPropagation(); expandedSecs[ex] = true; if (lastReport) renderReport(lastReport); return; }
   const ct = e.target.getAttribute && e.target.getAttribute('data-cartab');
   if (ct !== null) { carFilter = ct || null; renderCarTabs(); if (lastReport) renderReport(lastReport); return; }
+  const hmv = e.target.getAttribute && e.target.getAttribute('data-hidemarked');
+  if (hmv) { e.preventDefault(); hideMarked = !hideMarked; try { localStorage.setItem(HIDE_KEY, hideMarked ? '1' : '0'); } catch (er) {} if (lastReport) renderReport(lastReport); return; }
   const ft = e.target.getAttribute && e.target.getAttribute('data-ftag');
   if (ft) { e.preventDefault(); if (ft === 'all') { Object.keys(activeTags).forEach(k => activeTags[k] = false); } else { activeTags[ft] = !activeTags[ft]; if (activeTags[ft] && ft === 'cleanup') { /* комбо включает всё сразу — остальные теги гасятся */ FTAGS.forEach(t => { if (t.id !== 'cleanup') activeTags[t.id] = false; }); } else if (activeTags[ft]) { activeTags.cleanup = false; } } renderFilterTags(); if (lastReport) renderReport(lastReport); return; }
   const ahd = e.target.closest ? e.target.closest('.acc-head') : null;
