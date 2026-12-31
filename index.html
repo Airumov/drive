@@ -658,6 +658,8 @@ $('#clear').onclick = () => {
   if (fbRest) fbRest.classList.remove('hidden');
   const sp = $('#supportCard');
   if (sp) sp.classList.remove('hidden');
+  const chRest = $('#channelsCard');
+  if (chRest) chRest.classList.remove('hidden');
   updateLastReportCard();
 };
 
@@ -695,6 +697,8 @@ $('#backHome').onclick = () => {
   if (fbBack) fbBack.classList.remove('hidden');
   const sp = $('#supportCard');
   if (sp) sp.classList.remove('hidden');
+  const chBack = $('#channelsCard');
+  if (chBack) chBack.classList.remove('hidden');
   updateLastReportCard();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -1065,6 +1069,8 @@ function renderReport(r) {
   box.innerHTML = html;
   const spCard = $('#supportCard');
   if (spCard) spCard.classList.add('hidden');
+  const chCard = $('#channelsCard');
+  if (chCard) chCard.classList.add('hidden');
   if (wasHidden) box.scrollIntoView({ behavior: 'smooth' });
   updateLastReportCard();
   if (!reportShownOnce) {
