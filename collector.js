@@ -1,5 +1,5 @@
 /* ============================================================================
-   Drive2 Mutuals — collector.js v0.47beta (SCRIPT_BUILD = 47)
+   Drive2 Mutuals — collector.js v0.48beta (SCRIPT_BUILD = 48)
    Код сборщика (бейдж выбора режима, списки, глубокий анализ, дамп отладки,
    передача отчёта в PWA через URL-хэш #d=...).
 
@@ -15,9 +15,9 @@
    window.LZString (lz-string.js 1.5.0, загружается закладкой рядом с этим файлом).
    ============================================================================ */
 
-window.__d2CollectorVersion = '0.47beta';
-const SCRIPT_VERSION = '0.47beta';
-const SCRIPT_BUILD = 47;
+window.__d2CollectorVersion = '0.48beta';
+const SCRIPT_VERSION = '0.48beta';
+const SCRIPT_BUILD = 48;
 
 window.__d2StartCollector = async () => {
   if (window.__d2MutualsRunning) { alert('Сбор уже запущен в этой вкладке — дождись его завершения.'); return; }
